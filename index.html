@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Newsletters">
+  <meta name="format-detection" content="telephone=no">
+  <title>Newsletters</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main id="home">
+    <div class="grid">
+      <button class="tile" type="button" data-id="money" aria-label="Money Stuff">
+        <img src="tiles/money.jpg" alt="" draggable="false">
+      </button>
+      <button class="tile" type="button" data-id="nature" aria-label="Nature Briefing">
+        <img src="tiles/nature.jpg" alt="" draggable="false">
+      </button>
+      <button class="tile" type="button" data-id="marketing" aria-label="Marketing Examples">
+        <img src="tiles/marketing.jpg" alt="" draggable="false">
+      </button>
+      <button class="tile" type="button" data-id="futebol" aria-label="Flashscore">
+        <img src="tiles/futebol.jpg" alt="" draggable="false">
+      </button>
+    </div>
+    <button id="status" type="button"></button>
+  </main>
+
+  <section id="reader" role="dialog" aria-modal="true" aria-labelledby="bar-name" aria-hidden="true">
+    <div class="sheet">
+      <header class="bar">
+        <button class="back" type="button" aria-label="Voltar">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <img class="bar-icon" alt="">
+        <div class="bar-text">
+          <div class="bar-line"><strong id="bar-name"></strong><span class="bar-date"></span></div>
+          <div class="bar-subject"></div>
+        </div>
+      </header>
+      <div class="scroller">
+        <div class="pages"></div>
+        <div class="empty" hidden>
+          <p class="empty-title"></p>
+          <p class="empty-text"></p>
+        </div>
+        <div class="loader" hidden><span></span></div>
+      </div>
+    </div>
+    <div class="edge" aria-hidden="true"></div>
+  </section>
+
+  <section id="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title" aria-hidden="true">
+    <div class="scrim"></div>
+    <div class="card">
+      <div class="grab" aria-hidden="true"></div>
+      <h2 id="setup-title">Conectar ao Gmail</h2>
+      <p class="lead">O app busca as newsletters por um pequeno servidor seu no Google (Apps Script), só com permissão de leitura. Copie o endereço que termina em <b>/exec</b> e cole aqui.</p>
+      <form class="connect" novalidate>
+        <label class="field">
+          <span class="sr-only">Endereço do Apps Script</span>
+          <input id="api-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+          <button class="paste" type="button">Colar</button>
+        </label>
+        <button class="primary" type="submit">Conectar</button>
+      </form>
+      <div class="report" hidden></div>
+      <div class="connected" hidden>
+        <button class="primary done" type="button">Pronto</button>
+        <button class="secondary refresh-now" type="button">Atualizar agora</button>
+        <button class="secondary disconnect" type="button">Trocar endereço</button>
+      </div>
+      <p class="help"><a href="https://github.com/enzoprogette-lang/newsletter#readme" target="_blank" rel="noopener">Guia passo a passo</a></p>
+    </div>
+  </section>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
