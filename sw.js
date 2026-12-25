@@ -1,6 +1,6 @@
 // Service worker: guarda o app no aparelho para abrir na hora (e offline).
 // As newsletters em si são salvas pelo app (Cache "nl-data"), não aqui.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `nl-shell-${VERSION}`;
 const FILES = [
   './',
@@ -14,8 +14,12 @@ const FILES = [
   'icons/icon-maskable-512.png',
   'icons/favicon-32.png',
   'tiles/money.jpg',
+  'tiles/investimentos.jpg',
   'tiles/nature.jpg',
+  'tiles/ia.jpg',
   'tiles/marketing.jpg',
+  'tiles/mktdigital.jpg',
+  'tiles/mundo.jpg',
   'tiles/futebol.jpg',
 ];
 

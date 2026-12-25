@@ -5,13 +5,23 @@
   // Newsletters do app (a ordem segue a grade: esquerda→direita, cima→baixo).
   // ---------------------------------------------------------------------------
   const NEWSLETTERS = {
-    money:     { name: 'Money Stuff',        icon: 'tiles/money.jpg' },
-    nature:    { name: 'Nature Briefing',    icon: 'tiles/nature.jpg' },
-    marketing: { name: 'Marketing Examples', icon: 'tiles/marketing.jpg' },
-    futebol:   { name: 'Flashscore',         icon: 'tiles/futebol.jpg' },
+    money:         { name: 'Money Stuff',        icon: 'tiles/money.jpg' },
+    investimentos: { name: 'Breakfast',          icon: 'tiles/investimentos.jpg',
+      signup: 'https://www.bloomberglinea.com.br/newsletter/' },
+    nature:        { name: 'Nature Briefing',    icon: 'tiles/nature.jpg' },
+    ia:            { name: 'Rolou na IA',        icon: 'tiles/ia.jpg',
+      signup: 'https://rolounaia.com.br/' },
+    marketing:     { name: 'Marketing Examples', icon: 'tiles/marketing.jpg' },
+    mktdigital:    { name: 'Meio & Mensagem',    icon: 'tiles/mktdigital.jpg',
+      signup: 'https://www.meioemensagem.com.br/' },
+    mundo:         { name: 'Meio',               icon: 'tiles/mundo.jpg',
+      signup: 'https://www.canalmeio.com.br/' },
+    // Não é e-mail: mostra os posts do perfil (e os destaques que o servidor separar).
+    interativo:    { name: 'Futebol Interativo', icon: 'tiles/futebol.jpg', instagram: 'futebolinterativobr' },
   };
   const ORDER = Object.keys(NEWSLETTERS);
 
+  const GUIDE_UPDATE = 'https://github.com/enzoprogette-lang/newsletter#atualizar-o-servidor';
   const KEY_API = 'nl.api';
   const KEY_SEEN = 'nl.seen';
   const KEY_DATA = 'nl.data';
@@ -23,6 +33,8 @@
   const WAIT_FRESH = 12 * 1000;        // tempo máximo esperando dados novos ao abrir uma newsletter
   const OPEN_MS = 500;
   const CLOSE_MS = 420;
+  const EMBED_ORIGIN = 'https://www.instagram.com';
+  const EMBED_WAIT = 12 * 1000;        // sem resposta do Instagram nesse tempo: mostra o aviso
   const EASE_OPEN = 'cubic-bezier(0.2, 0, 0, 1)';
   const EASE_CLOSE = 'cubic-bezier(0.3, 0, 0.1, 1)';
 
@@ -74,6 +86,8 @@
     refreshing: null,
     lastSync: 0,
     error: null,
+    outdated: false,   // o servidor ainda não conhece todas as newsletters do app
+    notes: {},         // avisos do servidor sobre uma fonte específica
     open: null,
     busy: false,
     pendingClose: false,
@@ -180,6 +194,8 @@
 
   function apply(json) {
     const items = json.items || {};
+    state.outdated = ORDER.some((id) => !(id in items));
+    state.notes = json.notes || {};
     for (const id of ORDER) {
       const inc = items[id];
       if (!inc || !inc.id) continue;             // nada encontrado: mantém o que já existe
@@ -223,9 +239,24 @@
   // ---------------------------------------------------------------------------
   // Tela inicial
   // ---------------------------------------------------------------------------
-  function isUnread(id) {
+  // Identifica o que há para ler agora. O Instagram sem destaques do servidor não avisa
+  // quando há post novo: nesse caso, o quadrado acende uma vez por dia.
+  function currentKey(id) {
     const it = state.data.items[id];
-    return !!(it && it.id && state.seen[id] !== it.id);
+    if (it && it.id) return it.id;
+    return NEWSLETTERS[id].instagram ? `dia-${new Date().toLocaleDateString('sv-SE')}` : null;
+  }
+
+  function isUnread(id) {
+    const key = currentKey(id);
+    return !!key && state.seen[id] !== key;
+  }
+
+  function markSeen(id) {
+    const key = currentKey(id);
+    if (!key || state.seen[id] === key) return;
+    state.seen[id] = key;
+    lsSet(KEY_SEEN, JSON.stringify(state.seen));
   }
 
   function renderTiles() {
@@ -278,6 +309,9 @@
       text = 'Atualizando…';
     } else if (state.error) {
       text = errorShort(state.error);
+      alert = true;
+    } else if (state.outdated) {
+      text = 'Falta atualizar o servidor · toque para ver';
       alert = true;
     } else if (state.data.at) {
       text = `Atualizado ${whenUpdated(state.data.at)}`;
@@ -440,16 +474,87 @@
     frame.setAttribute('scrolling', 'no');
     el.append(frame);
     pagesEl.append(el);
-    const p = { id, el, frame, msgId: null, ready: false, h: 0, timers: [] };
+    const p = { id, el, frame, msgId: null, ready: false, h: 0, timers: [], embed: null };
     frame.addEventListener('load', () => fit(p));
+    if (NEWSLETTERS[id].instagram) addInstagram(p);
     pages[id] = p;
     return p;
   }
 
+  // ---------------------------------------------------------------------------
+  // Instagram: usa a incorporação oficial do perfil, que mostra os posts mais
+  // recentes sem login. Só é carregada quando você abre o quadrado.
+  // ---------------------------------------------------------------------------
+  function addInstagram(p) {
+    const { name, instagram } = NEWSLETTERS[p.id];
+    const title = document.createElement('h2');
+    title.textContent = 'Últimos posts';
+    const box = document.createElement('div');
+    box.className = 'insta-frame';
+    const note = document.createElement('p');
+    note.className = 'insta-note';
+    const link = document.createElement('a');
+    link.className = 'primary button';
+    link.href = `https://www.instagram.com/${instagram}/`;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Abrir no Instagram';
+    const section = document.createElement('section');
+    section.className = 'insta';
+    section.setAttribute('aria-label', `Instagram de ${name}`);
+    section.append(title, box, note, link);
+    p.el.append(section);
+    p.frame.hidden = true;
+    p.embed = { user: instagram, title, box, note, frame: null, at: 0, ok: false, timer: 0 };
+  }
+
+  function loadInstagram(p) {
+    const e = p.embed;
+    if (e.ok && Date.now() - e.at < STALE_AFTER) return;
+    clearTimeout(e.timer);
+    e.at = Date.now();
+    e.ok = false;
+    e.box.hidden = false;
+    e.note.textContent = 'Carregando os posts…';
+    // Um iframe novo a cada carga: trocar o src do antigo criaria uma entrada no
+    // histórico e o gesto de voltar deixaria de fechar o leitor.
+    const frame = document.createElement('iframe');
+    frame.title = `Posts de @${e.user} no Instagram`;
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+    frame.setAttribute('scrolling', 'no');
+    frame.src = `${EMBED_ORIGIN}/${e.user}/embed/`;
+    e.box.replaceChildren(frame);
+    e.frame = frame;
+    e.timer = setTimeout(() => {
+      e.box.hidden = true;
+      e.note.textContent = 'O Instagram não respondeu agora. Toque no botão para ver os posts por lá.';
+    }, EMBED_WAIT);
+  }
+
+  // A incorporação avisa a própria altura por mensagem.
+  addEventListener('message', (ev) => {
+    if (ev.origin !== EMBED_ORIGIN) return;
+    const p = Object.values(pages).find((x) => x.embed && x.embed.frame &&
+      x.embed.frame.contentWindow === ev.source);
+    if (!p) return;
+    let msg = ev.data;
+    try { if (typeof msg === 'string') msg = JSON.parse(msg); } catch { return; }
+    const h = msg && msg.type === 'MEASURE' && msg.details && Number(msg.details.height);
+    if (!(h > 0)) return;
+    const e = p.embed;
+    clearTimeout(e.timer);
+    e.ok = true;
+    e.box.hidden = false;
+    e.frame.style.height = `${Math.min(Math.ceil(h), 4000)}px`;
+    e.note.textContent = '';
+  });
+
   function ensurePage(id) {
     const it = state.data.items[id];
-    if (!it) return null;
+    if (!it && !NEWSLETTERS[id].instagram) return null;
     const p = pages[id] || createPage(id);
+    if (!it) return p;
+    p.frame.hidden = false;
     if (p.msgId !== it.id) {
       p.msgId = it.id;
       p.ready = false;
@@ -560,14 +665,23 @@
 
   function showContent(id, waiting) {
     const it = state.data.items[id];
-    for (const p of Object.values(pages)) p.el.classList.toggle('active', p.id === id && !!it);
+    const { name, instagram, signup } = NEWSLETTERS[id];
+    if (instagram) ensurePage(id);
+    for (const p of Object.values(pages)) p.el.classList.toggle('active', p.id === id && !!(it || instagram));
     emptyEl.hidden = true;
     loaderEl.hidden = true;
     pagesEl.classList.remove('waiting');
 
+    // Os posts vêm direto do Instagram: não dependem do Gmail nem do servidor.
+    if (instagram) {
+      loadInstagram(pages[id]);
+      if (it) fit(pages[id]);
+      markSeen(id);
+      return;
+    }
     if (!state.api) {
       setEmpty('Conecte seu Gmail',
-        `Assim que o app estiver conectado, a edição mais recente de ${NEWSLETTERS[id].name} aparece aqui.`,
+        `Assim que o app estiver conectado, a edição mais recente de ${name} aparece aqui.`,
         { label: 'Conectar ao Gmail', run: () => { closeReader('button'); setTimeout(openSetup, ms(CLOSE_MS)); } });
       return;
     }
@@ -582,9 +696,15 @@
       } else if (state.error && !state.lastSync) {
         setEmpty('Não foi possível atualizar', errorText(state.error),
           { label: 'Tentar de novo', run: () => { refresh(true); showContent(id, true); } });
+      } else if (state.outdated) {
+        setEmpty('Falta atualizar o servidor',
+          `Seu servidor no Google ainda é a versão antiga e não procura ${name}. Cole nele o Code.gs novo.`,
+          { label: 'Ver como atualizar', run: () => window.open(GUIDE_UPDATE, '_blank', 'noopener') });
       } else {
         setEmpty('Nenhuma edição ainda',
-          `Assim que a próxima edição de ${NEWSLETTERS[id].name} chegar no seu Gmail, ela aparece aqui sozinha.`);
+          `Assim que a próxima edição de ${name} chegar no seu Gmail, ela aparece aqui sozinha.` +
+            (signup ? ' Ainda não assina? É grátis.' : ''),
+          signup && { label: `Assinar ${name}`, run: () => window.open(signup, '_blank', 'noopener') });
       }
       return;
     }
@@ -595,10 +715,7 @@
       return;
     }
     fit(p);
-    if (state.seen[id] !== it.id) {
-      state.seen[id] = it.id;
-      lsSet(KEY_SEEN, JSON.stringify(state.seen));
-    }
+    markSeen(id);
   }
 
   // ---------------------------------------------------------------------------
@@ -652,7 +769,7 @@
     state.pendingClose = false;
     try { history.pushState({ nl: id }, ''); } catch { /* ok */ }
 
-    const waiting = !!state.api && !!state.refreshing && Date.now() - state.lastSync > STALE_AFTER;
+    const waiting = !NEWSLETTERS[id].instagram && !!state.api && !!state.refreshing && Date.now() - state.lastSync > STALE_AFTER;
     fillBar(id);
     scroller.scrollTop = 0;
     bar.classList.remove('scrolled');
@@ -853,13 +970,19 @@
     if (connected) {
       if (state.error) {
         report.append(el('p', { className: 'msg err', textContent: errorText(state.error) }));
+      } else if (state.outdated) {
+        report.append(el('p', { className: 'msg err' }, [
+          'Seu servidor no Google é a versão antiga e não procura todas as newsletters. ',
+          el('a', { href: GUIDE_UPDATE, target: '_blank', rel: 'noopener', textContent: 'Veja como atualizar' }),
+          ' (2 minutos).',
+        ]));
       }
       const list = el('ul');
       for (const id of ORDER) {
         const it = state.data.items[id];
         const info = it
           ? `${whenSent(it.date) || 'recebida'} · ${it.subject || 'sem assunto'}`
-          : 'aguardando a primeira edição';
+          : NEWSLETTERS[id].instagram ? `posts de @${NEWSLETTERS[id].instagram}, ao vivo` : 'aguardando a primeira edição';
         list.append(el('li', {}, [
           el('img', { src: NEWSLETTERS[id].icon, alt: '' }),
           el('div', {}, [el('b', { textContent: NEWSLETTERS[id].name }), el('span', { textContent: info })]),
@@ -868,6 +991,11 @@
       report.append(list);
       if (state.data.at) {
         report.append(el('p', { className: 'msg', textContent: `Atualizado ${whenUpdated(state.data.at)}.` }));
+      }
+      for (const id of ORDER) {
+        if (state.notes[id]) {
+          report.append(el('p', { className: 'msg err', textContent: `${NEWSLETTERS[id].name}: ${state.notes[id]}` }));
+        }
       }
       report.hidden = false;
       const refreshBtn = $('.refresh-now', setup);

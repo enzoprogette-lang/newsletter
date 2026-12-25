@@ -1,19 +1,36 @@
 # Newsletters
 
-Um app simples para ler, num toque, as 4 newsletters que chegam no seu Gmail:
+Um app simples para ler, num toque, as newsletters que chegam no seu Gmail e as novidades do
+Futebol Interativo no Instagram. Cada linha da tela é um assunto:
 
-| | Newsletter |
-|---|---|
-| 💰 Saco de dinheiro | **Money Stuff** (Matt Levine, Bloomberg) |
-| 🧠 Cérebro | **Nature Briefing** |
-| 📣 Megafone | **Marketing Examples** (Harry Dry) |
-| 🥅 Trave de gol | **Flashscore** (Football Weekender) |
+| Assunto | Esquerda | Direita |
+|---|---|---|
+| Dinheiro | 💰 **Money Stuff** (Matt Levine, Bloomberg) | 📈 **Breakfast** (Bloomberg Línea) |
+| Ciência e IA | 🧠 **Nature Briefing** | 🤖 **Rolou na IA** |
+| Marketing | 📣 **Marketing Examples** (Harry Dry) | 📱 **Meio & Mensagem** |
+| Mundo e futebol | 🌎 **Meio** | 🥅 **Futebol Interativo** ([@futebolinterativobr](https://www.instagram.com/futebolinterativobr/)) |
+
+### Assinar as newsletters brasileiras (grátis)
+
+O app só mostra o que chega no seu Gmail, então assine cada uma com ele (ou toque no quadrado vazio, que
+tem um botão para isso):
+
+| Newsletter | Quando chega | Onde assinar |
+|---|---|---|
+| **Breakfast** | manhãs de dias úteis | https://www.bloomberglinea.com.br/newsletter/ |
+| **Rolou na IA** | seg. a sex. às 6h45, sáb. às 10h | https://rolounaia.com.br/ |
+| **Meio & Mensagem** | diária | https://www.meioemensagem.com.br/ → **Newsletter**, no topo (pede cadastro) |
+| **Meio** | manhãs de dias úteis | https://www.canalmeio.com.br/ (confirme pelo link que chega no e-mail) |
+
+## Como usar
 
 Você abre o app de manhã, toca num quadrado e a edição mais recente abre na hora. Tudo se atualiza
 sozinho: cada vez que você abre o app (ou volta para ele), ele busca as edições novas no seu Gmail.
 
 - **Brilho vermelho forte** embaixo do quadrado = edição nova que você ainda não leu.
 - Depois de ler, o brilho fica discreto até chegar a próxima edição.
+- No **Futebol Interativo**, os posts vêm ao vivo do Instagram e o brilho acende uma vez por dia. Com os
+  [destaques](#destaques-do-futebol-interativo-opcional) ligados, acende só quando há post importante.
 - Para voltar: seta no topo ou arraste da borda esquerda para a direita.
 - O texto pequeno no rodapé ("Atualizado às…") mostra o status. Toque nele para ver detalhes ou "Atualizar agora".
 
@@ -74,12 +91,62 @@ Pronto. Daqui em diante é só abrir o app.
 
 ---
 
+## Atualizar o servidor
+
+Já tinha instalado o app antes? O app se atualiza sozinho, mas o servidor no Google é seu e precisa ser
+trocado à mão (2 minutos, no computador). Até lá, o app avisa "Falta atualizar o servidor".
+
+1. Abra o projeto **Newsletters** em https://script.google.com
+2. Copie o [`Code.gs`](apps-script/Code.gs) novo, cole no lugar de todo o antigo e salve (**Ctrl/Cmd + S**).
+3. **Implantar** → **Gerenciar implantações** → lápis → *Versão*: **Nova versão** → **Implantar**.
+
+O endereço `/exec` continua o mesmo e o Google não pede permissão nova.
+
+## Destaques do Futebol Interativo (opcional)
+
+Sem configurar nada, o quadrado do futebol já mostra os últimos posts do perfil. O perfil publica várias vezes
+por dia e boa parte é divulgação de cursos. Com os destaques ligados, o servidor lê os posts dos últimos 7
+dias, tira a propaganda e separa o que importa em **Neurociência e performance** e **Mercado do futebol**.
+
+Isso usa a API oficial da Meta, que é grátis mas exige:
+
+- uma conta **sua** no Instagram do tipo profissional (Comercial ou Criador), ligada a uma Página do Facebook;
+- um app seu em https://developers.facebook.com/apps (pode ficar em modo de desenvolvimento).
+
+Passo a passo (uns 20 minutos):
+
+1. Crie o app na Meta e adicione a **API do Instagram com login do Facebook**. Em *Configurações* → *Básico*,
+   anote o **ID do app** e a **chave secreta**.
+2. Abra https://developers.facebook.com/tools/explorer, escolha o seu app e gere um token de usuário com as
+   permissões `instagram_basic`, `instagram_manage_insights`, `pages_read_engagement` e `pages_show_list`.
+3. No Apps Script, em **Configurações do projeto** → **Propriedades do script**, crie `IG_APP_ID`,
+   `IG_APP_SECRET` e `IG_TOKEN` com esses três valores. Nunca coloque esses valores no código nem no GitHub.
+4. No `appsscript.json`, acrescente a permissão de acesso externo e salve:
+
+   ```json
+   "oauthScopes": [
+     "https://www.googleapis.com/auth/gmail.readonly",
+     "https://www.googleapis.com/auth/script.external_request"
+   ],
+   ```
+
+5. No editor, escolha a função **conectarInstagram**, clique em **Executar** e autorize. O registro deve
+   mostrar "Conectado!" e dizer até quando a conexão vale.
+6. Publique uma **Nova versão** da implantação (veja "Atualizar o servidor").
+
+Para mudar os assuntos, edite `TEMAS` no topo do `Code.gs`. A separação é por palavras-chave, então às vezes
+um post bom fica de fora: todos continuam logo abaixo, em "Últimos posts".
+
+---
+
 ## Privacidade e segurança
 
 - O servidor roda **na sua conta Google** e só tem permissão de **leitura** do Gmail.
-- Ele só procura **estas 4 newsletters**: as buscas ficam fixas no código, ninguém consegue pedir outros e-mails.
+- Ele só procura **as newsletters da tabela**: as buscas ficam fixas no código, ninguém consegue pedir outros e-mails.
 - O endereço `/exec` funciona como uma senha: quem tiver o endereço consegue ler essas newsletters.
   Não compartilhe.
+- O quadrado do Futebol Interativo carrega a página do Instagram dentro do app, direto da Meta, e só quando você
+  o abre. O servidor só acessa a Meta se você ligar os destaques, e as chaves ficam guardadas na sua conta Google.
 - As edições ficam salvas **só no seu celular**. Este repositório não contém nenhum e-mail seu.
 - Para desligar tudo: em https://myaccount.google.com/permissions, remova o acesso do "Newsletters"
   (ou, no Apps Script, **Implantar** → **Gerenciar implantações** → arquivar).
@@ -99,6 +166,10 @@ O endereço `/exec` continua o mesmo.
   **Gmail API** → **Adicionar**. Depois crie uma nova versão da implantação (veja "Ajustes").
 - **Uma newsletter não aparece**: confira se a inscrição foi confirmada (clique no link do e-mail de
   confirmação). O quadrado mostra "Nenhuma edição ainda" até a primeira edição chegar.
+- **Chegou no Gmail, mas não no app**: a newsletter mudou de remetente. Veja o endereço no e-mail e troque a
+  busca dela em `NEWSLETTERS` (veja "Ajustes").
+- **"O Instagram não respondeu agora"**: o Instagram às vezes bloqueia a exibição por alguns minutos. Use o botão
+  **Abrir no Instagram**.
 
 ## Arquivos
 
@@ -107,5 +178,5 @@ O endereço `/exec` continua o mesmo.
 | `index.html`, `app.css`, `app.js` | O app: tela inicial, animação e leitor |
 | `sw.js`, `manifest.webmanifest` | Instalação na tela inicial e uso offline |
 | `icons/` | Ícone "N" do app |
-| `tiles/` | Figuras dos quatro quadrados |
+| `tiles/` | Figuras dos quadrados |
 | `apps-script/` | O servidor (Google Apps Script) |
