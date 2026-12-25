@@ -6,8 +6,8 @@
   // ---------------------------------------------------------------------------
   const NEWSLETTERS = {
     money:         { name: 'Money Stuff',        icon: 'tiles/money.jpg' },
-    investimentos: { name: 'Breakfast',          icon: 'tiles/investimentos.jpg',
-      signup: 'https://www.bloomberglinea.com.br/newsletter/' },
+    investimentos: { name: 'Morning Times',      icon: 'tiles/investimentos.jpg',
+      signup: 'https://www.moneytimes.com.br/newsletters/' },
     nature:        { name: 'Nature Briefing',    icon: 'tiles/nature.jpg' },
     ia:            { name: 'Rolou na IA',        icon: 'tiles/ia.jpg',
       signup: 'https://rolounaia.com.br/' },

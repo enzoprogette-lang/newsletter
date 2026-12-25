@@ -5,7 +5,7 @@ Futebol Interativo no Instagram. Cada linha da tela é um assunto:
 
 | Assunto | Esquerda | Direita |
 |---|---|---|
-| Dinheiro | 💰 **Money Stuff** (Matt Levine, Bloomberg) | 📈 **Breakfast** (Bloomberg Línea) |
+| Dinheiro | 💰 **Money Stuff** (Matt Levine, Bloomberg) | 📈 **Morning Times** (Money Times) |
 | Ciência e IA | 🧠 **Nature Briefing** | 🤖 **Rolou na IA** |
 | Marketing | 📣 **Marketing Examples** (Harry Dry) | 📱 **Meio & Mensagem** |
 | Mundo e futebol | 🌎 **Meio** | 🥅 **Futebol Interativo** ([@futebolinterativobr](https://www.instagram.com/futebolinterativobr/)) |
@@ -17,7 +17,7 @@ tem um botão para isso):
 
 | Newsletter | Quando chega | Onde assinar |
 |---|---|---|
-| **Breakfast** | manhãs de dias úteis | https://www.bloomberglinea.com.br/newsletter/ |
+| **Morning Times** | seg. a sex., de manhã | https://www.moneytimes.com.br/newsletters/ |
 | **Rolou na IA** | seg. a sex. às 6h45, sáb. às 10h | https://rolounaia.com.br/ |
 | **Meio & Mensagem** | diária | https://www.meioemensagem.com.br/ → **Newsletter**, no topo (pede cadastro) |
 | **Meio** | manhãs de dias úteis | https://www.canalmeio.com.br/ (confirme pelo link que chega no e-mail) |

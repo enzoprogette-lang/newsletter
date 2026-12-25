@@ -28,8 +28,10 @@ const NEWSLETTERS = {
     buscas: ['from:harry@marketingexamples.com', 'from:marketingexamples.com'],
   },
   investimentos: {
-    nome: 'Breakfast (Bloomberg Línea)',
-    buscas: ['from:bloomberglinea "Breakfast" -subject:"After Hours"', 'from:"Bloomberg Línea" "Breakfast"'],
+    nome: 'Morning Times',
+    // No fim de semana o Money Times manda edições de cripto e agro: ficam de fora.
+    buscas: ['from:moneytimes.com.br -subject:("Crypto Times" OR "Agro Times")',
+      'from:"Money Times" -subject:("Crypto Times" OR "Agro Times")'],
     pt: true,
   },
   ia: {
