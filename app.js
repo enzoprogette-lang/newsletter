@@ -51,6 +51,11 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ms = (n) => (reduceMotion.matches ? 1 : n);
 
+  const rotina = $('#rotina');
+  const letreiro = $('.letreiro');
+  const news = $('#news');
+  const newsBack = $('.news-voltar', news);
+  const newsEdge = $('.news-borda', news);
   const home = $('#home');
   const tiles = [...document.querySelectorAll('.tile')];
   const statusEl = $('#status');
@@ -88,6 +93,9 @@
     error: null,
     outdated: false,   // o servidor ainda não conhece todas as newsletters do app
     notes: {},         // avisos do servidor sobre uma fonte específica
+    push: undefined,   // notificações: undefined = ainda não sei, null = servidor antigo, objeto = pronto
+    news: false,       // a camada das newsletters está aberta
+    origin: null,      // aparelho da rotina de onde ela cresceu
     open: null,
     busy: false,
     pendingClose: false,
@@ -164,9 +172,9 @@
     }
   }
 
-  async function callApi(api, have) {
+  async function callApi(api, params) {
     const url = new URL(api);
-    url.searchParams.set('have', have || '');
+    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     url.searchParams.set('t', String(Date.now()));
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT);
@@ -196,6 +204,7 @@
     const items = json.items || {};
     state.outdated = ORDER.some((id) => !(id in items));
     state.notes = json.notes || {};
+    state.push = json.avisos || null;
     for (const id of ORDER) {
       const inc = items[id];
       if (!inc || !inc.id) continue;             // nada encontrado: mantém o que já existe
@@ -209,6 +218,7 @@
       };
     }
     state.data.at = json.at || new Date().toISOString();
+    document.dispatchEvent(new Event('servidor'));
   }
 
   function refresh(force) {
@@ -217,7 +227,7 @@
     if (!force && Date.now() - state.lastSync < STALE_AFTER) return Promise.resolve();
     state.refreshing = (async () => {
       try {
-        const json = await callApi(state.api, haveParam());
+        const json = await callApi(state.api, { have: haveParam() });
         apply(json);
         state.error = null;
         state.lastSync = Date.now();
@@ -267,6 +277,7 @@
       t.classList.toggle('read', !fresh);
       t.setAttribute('aria-label', NEWSLETTERS[id].name + (state.api && isUnread(id) ? ' — edição nova' : ''));
     }
+    document.dispatchEvent(new Event('newsletters')); // atualiza os LEDs do aparelho na rotina
   }
 
   function clock(d) {
@@ -844,6 +855,80 @@
 
   backBtn.addEventListener('click', () => closeReader('button'));
 
+  // ---------------------------------------------------------------------------
+  // As newsletters ficam numa camada por cima da rotina: o aparelho "Newsletters"
+  // cresce até ocupar a tela, e a camada volta para ele ao fechar.
+  // ---------------------------------------------------------------------------
+  function originInset() {
+    const r = layoutRect(state.origin);
+    const y = rotina.scrollTop;
+    return insetFor({ ...r, top: r.top - y, bottom: r.bottom - y }, news.getBoundingClientRect(), 32);
+  }
+
+  function setRoutineBehind(behind) {
+    rotina.classList.toggle('behind', behind);
+    letreiro.classList.toggle('behind', behind);
+  }
+
+  async function openNews(origin) {
+    if (state.busy || state.news) return;
+    state.busy = true;
+    state.news = true;
+    state.origin = origin;
+    state.pendingClose = false;
+    try { history.pushState({ nl: 'news' }, ''); } catch { /* ok */ }
+
+    const dur = ms(OPEN_MS);
+    const from = originInset();
+    news.classList.add('open', 'entering');
+    news.setAttribute('aria-hidden', 'false');
+    rotina.inert = true;
+    setRoutineBehind(true);
+    const grow = news.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }],
+      { duration: dur, easing: EASE_OPEN });
+    setTimeout(() => news.classList.remove('entering'), dur * 0.42);
+    await grow.finished.catch(() => {});
+    focusIfKeyboard(newsBack);
+    state.busy = false;
+
+    if (state.pendingClose) closeNews('pop');
+    else if (!state.api && !lsGet(KEY_INTRO)) openSetup();
+  }
+
+  async function closeNews(kind) {
+    if (!state.news) return;
+    if (state.busy) {
+      if (kind === 'pop') state.pendingClose = true;
+      return;
+    }
+    state.busy = true;
+    if (kind !== 'pop' && history.state && history.state.nl) {
+      state.ignorePop = true;
+      history.back();
+    }
+
+    if (kind !== 'swipe') {
+      news.classList.add('leaving');
+      setRoutineBehind(false);
+      const shrink = news.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: originInset() }],
+        { duration: ms(CLOSE_MS), easing: EASE_CLOSE, fill: 'forwards' });
+      await shrink.finished.catch(() => {});
+      news.classList.remove('open');
+      shrink.cancel();
+    }
+
+    news.classList.remove('open', 'entering', 'leaving');
+    news.setAttribute('aria-hidden', 'true');
+    news.style.transform = '';
+    news.style.boxShadow = '';
+    rotina.inert = false;
+    state.news = false;
+    state.busy = false;
+    focusIfKeyboard(state.origin);
+  }
+
+  newsBack.addEventListener('click', () => closeNews('button'));
+
   scroller.addEventListener('scroll', () => {
     bar.classList.toggle('scrolled', scroller.scrollTop > 4);
   }, { passive: true });
@@ -853,67 +938,95 @@
       state.ignorePop = false;
       return;
     }
-    if (state.open) closeReader('pop');
-    else if (setup.classList.contains('open')) closeSetup();
+    if (state.open) {
+      closeReader('pop');
+    } else if (setup.classList.contains('open')) {
+      closeSetup();
+      if (state.news) history.pushState({ nl: 'news' }, ''); // só o cartão fechou: a camada continua aberta
+    } else if (state.news) {
+      closeNews('pop');
+    }
   });
 
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (setup.classList.contains('open')) closeSetup();
     else if (state.open) closeReader('button');
+    else if (state.news) closeNews('button');
   });
 
-  // Arrastar da borda esquerda para a direita volta para a tela inicial.
-  let drag = null;
-  edge.addEventListener('pointerdown', (e) => {
-    if (!state.open || state.busy) return;
-    drag = { x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, w: sheet.offsetWidth };
-    edge.setPointerCapture(e.pointerId);
-    home.style.transition = 'none';
-    sheet.style.boxShadow = '-10px 0 30px rgb(0 0 0 / 0.35)';
+  // Arrastar da borda esquerda para a direita volta para a tela de trás.
+  function swipeBack({ grip, front, behind, dim, enabled, uncover, close }) {
+    let drag = null;
+    grip.addEventListener('pointerdown', (e) => {
+      if (state.busy || !enabled()) return;
+      drag = { x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, w: front.offsetWidth };
+      grip.setPointerCapture(e.pointerId);
+      behind.style.transition = 'none';
+      front.style.boxShadow = '-10px 0 30px rgb(0 0 0 / 0.35)';
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dt = Math.max(1, e.timeStamp - drag.t);
+      drag.v = 0.8 * ((e.clientX - drag.x) / dt) + 0.2 * drag.v;
+      drag.x = e.clientX;
+      drag.t = e.timeStamp;
+      const dx = Math.max(0, drag.x - drag.x0);
+      const k = Math.min(1, dx / drag.w);
+      front.style.transform = `translateX(${dx}px)`;
+      behind.style.transform = `scale(${0.94 + 0.06 * k})`;
+      behind.style.opacity = String(dim + (1 - dim) * k);
+    });
+    const end = async () => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      const dx = Math.max(0, d.x - d.x0);
+      const commit = dx > d.w * 0.32 || (d.v > 0.45 && dx > 24);
+      behind.style.transition = '';
+      behind.style.transform = '';
+      behind.style.opacity = '';
+      if (commit) {
+        state.busy = true;
+        uncover();
+        const dur = Math.max(140, Math.min(300, (d.w - dx) / Math.max(d.v, 1.4)));
+        const slide = front.animate([{ transform: `translateX(${dx}px)` }, { transform: `translateX(${d.w}px)` }],
+          { duration: ms(dur), easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'forwards' });
+        await slide.finished.catch(() => {});
+        front.style.transform = `translateX(${d.w}px)`;
+        slide.cancel();
+        state.busy = false;
+        await close('swipe');
+      } else {
+        const back = front.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0px)' }],
+          { duration: ms(220), easing: EASE_CLOSE });
+        front.style.transform = '';
+        await back.finished.catch(() => {});
+        front.style.boxShadow = '';
+      }
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+  }
+
+  swipeBack({
+    grip: edge,
+    front: sheet,
+    behind: home,
+    dim: 0.45,
+    enabled: () => state.open,
+    uncover: () => home.classList.remove('behind'),
+    close: closeReader,
   });
-  edge.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const dt = Math.max(1, e.timeStamp - drag.t);
-    drag.v = 0.8 * ((e.clientX - drag.x) / dt) + 0.2 * drag.v;
-    drag.x = e.clientX;
-    drag.t = e.timeStamp;
-    const dx = Math.max(0, drag.x - drag.x0);
-    const k = Math.min(1, dx / drag.w);
-    sheet.style.transform = `translateX(${dx}px)`;
-    home.style.transform = `scale(${0.94 + 0.06 * k})`;
-    home.style.opacity = String(0.45 + 0.55 * k);
+  swipeBack({
+    grip: newsEdge,
+    front: news,
+    behind: rotina,
+    dim: 0.35,
+    enabled: () => state.news && !state.open,
+    uncover: () => setRoutineBehind(false),
+    close: closeNews,
   });
-  const endDrag = async () => {
-    if (!drag) return;
-    const d = drag;
-    drag = null;
-    const dx = Math.max(0, d.x - d.x0);
-    const commit = dx > d.w * 0.32 || (d.v > 0.45 && dx > 24);
-    home.style.transition = '';
-    home.style.transform = '';
-    home.style.opacity = '';
-    if (commit) {
-      state.busy = true;
-      home.classList.remove('behind');
-      const dur = Math.max(140, Math.min(300, (d.w - dx) / Math.max(d.v, 1.4)));
-      const slide = sheet.animate([{ transform: `translateX(${dx}px)` }, { transform: `translateX(${d.w}px)` }],
-        { duration: ms(dur), easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'forwards' });
-      await slide.finished.catch(() => {});
-      sheet.style.transform = `translateX(${d.w}px)`;
-      slide.cancel();
-      state.busy = false;
-      await closeReader('swipe');
-    } else {
-      const back = sheet.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0px)' }],
-        { duration: ms(220), easing: EASE_CLOSE });
-      sheet.style.transform = '';
-      await back.finished.catch(() => {});
-      sheet.style.boxShadow = '';
-    }
-  };
-  edge.addEventListener('pointerup', endDrag);
-  edge.addEventListener('pointercancel', endDrag);
 
   // ---------------------------------------------------------------------------
   // Configuração (colar o endereço do Apps Script)
@@ -975,6 +1088,12 @@
           'Seu servidor no Google é a versão antiga e não procura todas as newsletters. ',
           el('a', { href: GUIDE_UPDATE, target: '_blank', rel: 'noopener', textContent: 'Veja como atualizar' }),
           ' (2 minutos).',
+        ]));
+      } else if (state.push === null) {
+        report.append(el('p', { className: 'msg err' }, [
+          'Seu servidor no Google ainda não manda os avisos dos suplementos. ',
+          el('a', { href: GUIDE_UPDATE, target: '_blank', rel: 'noopener', textContent: 'Veja como atualizar' }),
+          '.',
         ]));
       }
       const list = el('ul');
@@ -1053,7 +1172,7 @@
     connectBtn.disabled = true;
     connectBtn.textContent = 'Conectando…';
     try {
-      const json = await callApi(url.value, '');
+      const json = await callApi(url.value, { have: '' });
       if (url.value !== state.api) {
         state.data = { at: null, items: {} };
         state.seen = {};
@@ -1145,13 +1264,34 @@
     renderTiles();
     if (state.api) refresh(true);
     renderStatus();
-    syncPages();
-    if (!state.api && !lsGet(KEY_INTRO)) setTimeout(openSetup, 900);
+    setTimeout(syncPages, 1200); // depois da entrada da rotina, para não disputar com a animação
   }
+
+  // O que a tela da rotina e os avisos usam daqui.
+  self.APP = {
+    newsletters: {
+      lista: () => ORDER.map((id) => ({ nome: NEWSLETTERS[id].name, icone: NEWSLETTERS[id].icon, nova: isUnread(id) })),
+      aberta: () => state.news,
+      abrir: openNews,
+      async fechar() {
+        closeSetup();
+        await closeReader('button');
+        await closeNews('button');
+      },
+    },
+    servidor: {
+      conectado: () => !!state.api,
+      avisos: () => state.push,
+      chamar: (params) => callApi(state.api, params),
+      sincronizar: () => refresh(true),
+      conectar: openSetup,
+      guia: GUIDE_UPDATE,
+    },
+  };
 
   start();
 
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && isSecureContext) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 })();

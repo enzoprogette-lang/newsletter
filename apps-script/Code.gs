@@ -1,9 +1,13 @@
 /**
- * Newsletters — seu servidor pessoal no Google Apps Script.
+ * Rotina e newsletters — seu servidor pessoal no Google Apps Script.
  *
  * Procura no SEU Gmail a edição mais recente de cada newsletter e entrega
- * para o app. Usa só permissão de LEITURA (gmail.readonly): não envia, não
- * apaga e não altera nenhum e-mail. As buscas ficam fixas aqui no código.
+ * para o app. No Gmail, usa só permissão de LEITURA (gmail.readonly): não envia,
+ * não apaga e não altera nenhum e-mail. As buscas ficam fixas aqui no código.
+ *
+ * Também toca os avisos dos suplementos na hora certa, mesmo com o app fechado.
+ * Para isso usa mais duas permissões: acordar sozinho no horário e falar com o
+ * serviço de notificações do seu celular (Apple ou Google).
  *
  * Opcional: também separa os destaques do Instagram do Futebol Interativo,
  * pela API oficial da Meta (veja "Destaques do Futebol Interativo" no guia).
@@ -89,19 +93,33 @@ const IGNORAR_PT = '-subject:("confirme sua" OR "confirme seu" OR "confirme o" O
 const IGNORAR = '-subject:(confirm OR confirme OR confirmar OR confirmation OR subscribed OR ' +
   'subscribing OR subscription OR verify OR verification OR welcome OR "bem-vindo" OR "bem-vinda")';
 
+// Avisos dos suplementos. Os horários e os textos vêm do app (arquivo minha-rotina.js).
+const AVISOS = {
+  fuso: 'America/Sao_Paulo',
+  antes: 2,            // minutos: o servidor acorda um pouco antes e espera a hora exata
+  validade: 30 * 60,   // segundos: se o celular estiver sem internet, o aviso ainda vale por este tempo
+  aparelhos: 6,        // máximo de aparelhos cadastrados
+  contato: 'mailto:avisos@example.com', // o padrão exige um contato; este é genérico, de propósito
+};
+
 /** Chamado pelo app (e quando você abre o endereço /exec no navegador). */
 function doGet(e) {
   const params = (e && e.parameter) || {};
+  if (params.avisos !== undefined) return emJson(responderAvisos(params));
   const doApp = params.have !== undefined;
   let resposta;
   try {
     const have = lerHave(params.have);
     resposta = { ok: true, at: new Date().toISOString(), items: buscarTudo(have), notes: {} };
     juntarInstagram(resposta, have);
+    juntarAvisos(resposta);
   } catch (err) {
     resposta = { ok: false, error: explicarErro(err) };
   }
-  if (!doApp) return paginaDeStatus(resposta);
+  return doApp ? emJson(resposta) : paginaDeStatus(resposta);
+}
+
+function emJson(resposta) {
   return ContentService.createTextOutput(JSON.stringify(resposta))
     .setMimeType(ContentService.MimeType.JSON);
 }
@@ -118,6 +136,7 @@ function testar() {
   juntarInstagram(ig, {});
   const destaques = ig.items[INSTAGRAM.id];
   console.log(INSTAGRAM.nome + ': ' + (destaques ? destaques.subject : ig.notes[INSTAGRAM.id] || semDestaques()));
+  console.log('Avisos dos suplementos: ' + resumoDosAvisos());
 }
 
 /** "money:abc,nature:def" → { money: 'abc', nature: 'def' } (o que o app já tem salvo). */
@@ -309,7 +328,7 @@ function htmlDosDestaques(destaques) {
   const secoes = TEMAS.map((tema) => {
     const doTema = destaques.filter((d) => d.tema === tema.nome);
     if (!doTema.length) return '';
-    return '<h2 style="margin:26px 0 4px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#9b0003">' +
+    return '<h2 style="margin:26px 0 4px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#b03c04">' +
       escapar(tema.nome) + '</h2>' + doTema.map(htmlDoDestaque).join('');
   }).join('');
   return '<div style="font:16px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#111;padding:0 16px 20px">' +
@@ -384,6 +403,426 @@ function conectarInstagram() {
   console.log('Conectado! Li ' + posts.length + ' posts de @' + INSTAGRAM.perfil + '. Conexão ' + validade + '.');
 }
 
+// ---------------------------------------------------------------------------
+// Avisos dos suplementos. O app cadastra aqui o aparelho e os horários; um acionador
+// do Google acorda o servidor na hora, e ele manda o aviso para o celular.
+// ---------------------------------------------------------------------------
+
+/** Um problema nos avisos nunca derruba as newsletters. */
+function juntarAvisos(resposta) {
+  try {
+    resposta.avisos = { chave: chavesDosAvisos().publica };
+  } catch (err) {
+    resposta.avisos = { erro: explicarErroAvisos(err) };
+  }
+}
+
+/** Pedidos da chave "Avisos" do app: ligar, conferir ou desligar um aparelho. */
+function responderAvisos(params) {
+  try {
+    return { ok: true, avisos: comTrava(() => cadastrarAparelho(params)) };
+  } catch (err) {
+    return { ok: false, error: explicarErroAvisos(err) };
+  }
+}
+
+function cadastrarAparelho(params) {
+  const aparelho = { url: String(params.aparelho || ''), chave: String(params.chave || ''), segredo: String(params.segredo || '') };
+  let lista = lerSalvo('AVISOS_APARELHOS', []).filter((a) => a.url !== aparelho.url && a.url !== params.antigo);
+  if (params.avisos !== 'desligar') {
+    const horarios = String(params.horarios || '').split(',');
+    // Só serviços de notificação conhecidos: o endereço vem de fora.
+    if (!/^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//.test(aparelho.url)) {
+      throw new Error('este aparelho usa um serviço de notificação desconhecido');
+    }
+    if (!horarios.every((h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(h))) throw new Error('horário inválido');
+    lista = [aparelho].concat(lista).slice(0, AVISOS.aparelhos);
+    salvar('AVISOS_HORARIOS', horarios);
+  }
+  salvar('AVISOS_APARELHOS', lista);
+  marcarProximos();
+  if (params.avisos !== 'ligar') return { aparelhos: lista.length };
+  const envio = enviarAviso(aparelho, { teste: true });
+  return envio.ok ? { aparelhos: lista.length, teste: true } : { aparelhos: lista.length, teste: false, erro: envio.erro };
+}
+
+/** O Google chama esta função uma vez por dia, para repor algum horário que tenha se perdido. */
+function agendarAvisos() {
+  comTrava(marcarProximos);
+}
+
+/** Deixa marcada a próxima vez de cada horário (hoje ou amanhã) e apaga as sobras. */
+function marcarProximos() {
+  const agora = Date.now();
+  const marcados = lerSalvo('AVISOS_AGENDA', {});
+  const horarios = lerSalvo('AVISOS_APARELHOS', []).length ? lerSalvo('AVISOS_HORARIOS', []) : [];
+  const sobras = {};
+  const diarios = [];
+  ScriptApp.getProjectTriggers().forEach((t) => {
+    if (t.getHandlerFunction() === 'tocarAviso') sobras[t.getUniqueId()] = t;
+    if (t.getHandlerFunction() === 'agendarAvisos') diarios.push(t);
+  });
+
+  const agenda = {};
+  horarios.forEach((hora) => {
+    const m = marcados[hora];
+    if (m && sobras[m.id] && m.quando > agora - 15 * 6e4) { // já está marcado, ou só um pouco atrasado
+      agenda[hora] = m;
+      delete sobras[m.id];
+      return;
+    }
+    const quando = proximaVez(hora, agora);
+    const acordar = new Date(Math.max(quando - AVISOS.antes * 6e4, agora + 5000));
+    const t = ScriptApp.newTrigger('tocarAviso').timeBased().at(acordar).create();
+    agenda[hora] = { id: t.getUniqueId(), quando: quando };
+  });
+  salvar('AVISOS_AGENDA', agenda);
+
+  Object.keys(sobras).forEach((id) => ScriptApp.deleteTrigger(sobras[id]));
+  if (horarios.length && !diarios.length) {
+    ScriptApp.newTrigger('agendarAvisos').timeBased().everyDays(1).atHour(12).create();
+  }
+  if (!horarios.length) diarios.forEach((t) => ScriptApp.deleteTrigger(t));
+}
+
+function proximaVez(hora, agora) {
+  const noDia = (t) => {
+    const d = new Date(t);
+    return new Date(Utilities.formatDate(d, AVISOS.fuso, 'yyyy-MM-dd') + 'T' + hora + ':00' +
+      Utilities.formatDate(d, AVISOS.fuso, 'XXX')).getTime();
+  };
+  return noDia(agora) > agora ? noDia(agora) : noDia(agora + 864e5);
+}
+
+/** O Google chama esta função um pouco antes de cada horário. */
+function tocarAviso(e) {
+  const agenda = lerSalvo('AVISOS_AGENDA', {});
+  const horas = Object.keys(agenda);
+  const distancia = (h) => Math.abs(agenda[h].quando - Date.now());
+  // Acha o horário pelo acionador que chamou; na falta dele, vale o mais próximo de agora.
+  const hora = horas.filter((h) => e && String(agenda[h].id) === String(e.triggerUid))[0] ||
+    horas.filter((h) => distancia(h) < 15 * 6e4).sort((a, b) => distancia(a) - distancia(b))[0];
+  if (!hora) return; // sobra de um horário que já mudou
+  const quando = agenda[hora].quando;
+  const falta = Math.min(quando - Date.now(), 280000);
+  if (falta > 0) Utilities.sleep(falta + 200);
+  try {
+    if (Date.now() - quando < AVISOS.validade * 1000) avisarTodos({ hora: hora });
+  } finally {
+    comTrava(() => {
+      const atual = lerSalvo('AVISOS_AGENDA', {});
+      delete atual[hora];
+      salvar('AVISOS_AGENDA', atual);
+      marcarProximos();
+    });
+  }
+}
+
+function avisarTodos(dados) {
+  const sumiram = lerSalvo('AVISOS_APARELHOS', []).filter((aparelho) => {
+    const r = enviarAviso(aparelho, dados);
+    console.log('Aviso das ' + dados.hora + ': ' + (r.ok ? 'enviado' : r.erro));
+    return r.sumiu;
+  }).map((a) => a.url);
+  if (!sumiram.length) return;
+  comTrava(() => salvar('AVISOS_APARELHOS',
+    lerSalvo('AVISOS_APARELHOS', []).filter((a) => sumiram.indexOf(a.url) < 0)));
+}
+
+/**
+ * Manda o aviso cifrado: só o seu celular consegue ler. Se o serviço recusar, tenta sem
+ * conteúdo; nesse caso o app escolhe o texto pela hora.
+ */
+function enviarAviso(aparelho, dados) {
+  const chaves = chavesDosAvisos();
+  const origem = aparelho.url.match(/^https:\/\/[^/]+/)[0];
+  let erro = '';
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    try {
+      const pedido = {
+        method: 'post',
+        muteHttpExceptions: true,
+        headers: {
+          TTL: String(AVISOS.validade),
+          Urgency: 'high',
+          Authorization: 'vapid t=' + cracha(origem, chaves) + ', k=' + chaves.publica,
+        },
+      };
+      if (tentativa !== 1) {
+        pedido.contentType = 'application/octet-stream';
+        pedido.headers['Content-Encoding'] = 'aes128gcm';
+        pedido.payload = comSinal(cifrar(JSON.stringify(dados), aparelho));
+      }
+      const r = UrlFetchApp.fetch(aparelho.url, pedido);
+      const codigo = r.getResponseCode();
+      if (codigo >= 200 && codigo < 300) return { ok: true };
+      if (codigo === 404 || codigo === 410) return { ok: false, sumiu: true, erro: 'o aparelho cancelou os avisos' };
+      erro = 'o serviço de notificação respondeu ' + codigo + ' ' + String(r.getContentText()).slice(0, 120);
+    } catch (err) {
+      erro = explicarErroAvisos(err);
+    }
+    if (tentativa === 1) Utilities.sleep(2000);
+  }
+  return { ok: false, erro: erro };
+}
+
+function resumoDosAvisos() {
+  try {
+    ScriptApp.getProjectTriggers(); // só para saber se já foi autorizado
+  } catch (err) {
+    return explicarErroAvisos(err);
+  }
+  const n = lerSalvo('AVISOS_APARELHOS', []).length;
+  if (!n) return 'desligados. Ligue a chave “Avisos” no app.';
+  return lerSalvo('AVISOS_HORARIOS', []).join(' e ') + ', em ' + n + (n === 1 ? ' aparelho' : ' aparelhos');
+}
+
+function explicarErroAvisos(err) {
+  const msg = String((err && err.message) || err);
+  if (/scriptapp|external_request|permiss|authoriz|autoriza/i.test(msg)) {
+    return 'Falta autorizar os avisos no servidor. Cole também o appsscript.json novo, rode a função “testar” ' +
+      'e publique uma nova versão (veja “Atualizar o servidor” no guia).';
+  }
+  return msg;
+}
+
+function lerSalvo(nome, padrao) {
+  const texto = PropertiesService.getScriptProperties().getProperty(nome);
+  return texto ? JSON.parse(texto) : padrao;
+}
+
+function salvar(nome, valor) {
+  PropertiesService.getScriptProperties().setProperty(nome, JSON.stringify(valor));
+}
+
+/** Um pedido por vez mexe no cadastro e na agenda. */
+let travado = false;
+function comTrava(fazer) {
+  if (travado) return fazer();
+  const trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  travado = true;
+  try {
+    return fazer();
+  } finally {
+    travado = false;
+    trava.releaseLock();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Assinatura e cifra dos avisos, nos padrões da Web (RFC 8292 e RFC 8291). O Apps Script
+// não tem isso pronto. Não precisa mexer em nada daqui.
+// ---------------------------------------------------------------------------
+const ZERO = BigInt(0);
+const UM = BigInt(1);
+const DOIS = BigInt(2);
+const TRES = BigInt(3);
+const CURVA = { // P-256
+  p: BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),
+  n: BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+  g: [
+    BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),
+    BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'),
+  ],
+};
+
+/** O par de chaves nasce aqui, no primeiro uso, e fica só na sua conta Google. */
+function chavesDosAvisos() {
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('AVISOS_CHAVE_PUBLICA')) {
+    comTrava(() => {
+      if (props.getProperty('AVISOS_CHAVE_PUBLICA')) return;
+      const d = sorteio();
+      props.setProperties({ AVISOS_CHAVE_PRIVADA: d.toString(16), AVISOS_CHAVE_PUBLICA: base64url(pontoEmBytes(vezes(d, CURVA.g))) });
+    });
+  }
+  return { privada: BigInt('0x' + props.getProperty('AVISOS_CHAVE_PRIVADA')), publica: props.getProperty('AVISOS_CHAVE_PUBLICA') };
+}
+
+/** Crachá que prova ao serviço de notificação quem está mandando. Reaproveitado por 5 horas. */
+function cracha(origem, chaves) {
+  const cache = CacheService.getScriptCache();
+  const nome = 'cracha ' + origem + ' ' + chaves.publica.slice(0, 20);
+  const salvo = cache.get(nome);
+  if (salvo) return salvo;
+  const parte = (o) => base64url(textoEmBytes(JSON.stringify(o)));
+  const texto = parte({ typ: 'JWT', alg: 'ES256' }) + '.' +
+    parte({ aud: origem, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: AVISOS.contato });
+  const token = texto + '.' + base64url(assinar(textoEmBytes(texto), chaves.privada));
+  cache.put(nome, token, 5 * 3600);
+  return token;
+}
+
+function assinar(bytes, privada) {
+  const z = emNumero(sha256(bytes));
+  const k = sorteio();
+  const r = resto(vezes(k, CURVA.g)[0], CURVA.n);
+  const s = resto(inverso(k, CURVA.n) * (z + r * privada), CURVA.n);
+  return emBytes(r, 32).concat(emBytes(s, 32));
+}
+
+/** Corpo "aes128gcm": só quem tem a chave do aparelho abre. */
+function cifrar(texto, aparelho) {
+  const chaveDele = semSinal(paraBytes(aparelho.chave));
+  const efemera = sorteio();
+  const minha = pontoEmBytes(vezes(efemera, CURVA.g));
+  const ponto = [emNumero(chaveDele.slice(1, 33)), emNumero(chaveDele.slice(33, 65))];
+  const segredo = emBytes(vezes(efemera, ponto)[0], 32);
+  const sal = aleatorio().slice(0, 16);
+  return montarCifrado(textoEmBytes(texto), semSinal(paraBytes(aparelho.segredo)), segredo, chaveDele, minha, sal);
+}
+
+function montarCifrado(texto, auth, segredo, chaveDele, minha, sal) {
+  const info = textoEmBytes('WebPush: info').concat([0], chaveDele, minha, [1]);
+  const base = hmac(sal, hmac(hmac(auth, segredo), info));
+  const chave = hmac(base, textoEmBytes('Content-Encoding: aes128gcm').concat([0, 1])).slice(0, 16);
+  const nonce = hmac(base, textoEmBytes('Content-Encoding: nonce').concat([0, 1])).slice(0, 12);
+  return sal.concat([0, 0, 16, 0, minha.length], minha, aesGcm(texto.concat([2]), chave, nonce));
+}
+
+function aesGcm(texto, chave, nonce) {
+  const rodadas = aesExpandir(chave);
+  const h = emNumero(aesBloco(Array(16).fill(0), rodadas));
+  const contador = (n) => aesBloco(nonce.concat(emBytes(BigInt(n), 4)), rodadas);
+  const cifrado = [];
+  let selo = ZERO;
+  for (let i = 0; i < texto.length; i += 16) {
+    const fluxo = contador(2 + i / 16);
+    const bloco = texto.slice(i, i + 16).map((b, j) => b ^ fluxo[j]);
+    bloco.forEach((b) => cifrado.push(b));
+    selo = gcmVezes(selo ^ emNumero(bloco.concat(Array(16 - bloco.length).fill(0))), h);
+  }
+  selo = gcmVezes(selo ^ BigInt(texto.length * 8), h) ^ emNumero(contador(1));
+  return cifrado.concat(emBytes(selo, 16));
+}
+
+function gcmVezes(x, y) {
+  const polinomio = BigInt('0xe1000000000000000000000000000000');
+  let z = ZERO;
+  for (let i = 127; i >= 0; i--) {
+    if ((x >> BigInt(i)) & UM) z ^= y;
+    y = y & UM ? (y >> UM) ^ polinomio : y >> UM;
+  }
+  return z;
+}
+
+const dobro = (b) => ((b << 1) ^ (b & 128 ? 27 : 0)) & 255; // multiplica por 2 no corpo do AES
+
+let caixaS = null;
+function aesCaixa() {
+  if (caixaS) return caixaS;
+  caixaS = [99];
+  let p = 1;
+  let q = 1;
+  do {
+    p ^= dobro(p);
+    q ^= q << 1;
+    q ^= q << 2;
+    q = (q ^ (q << 4)) & 255;
+    if (q & 128) q ^= 9;
+    const v = q | (q << 8);
+    caixaS[p] = ((v ^ (v >> 7) ^ (v >> 6) ^ (v >> 5) ^ (v >> 4)) & 255) ^ 99;
+  } while (p !== 1);
+  return caixaS;
+}
+
+function aesExpandir(chave) {
+  const s = aesCaixa();
+  const w = chave.slice();
+  let constante = 1;
+  for (let i = 16; i < 176; i += 4) {
+    let t = w.slice(i - 4, i);
+    if (i % 16 === 0) {
+      t = [s[t[1]] ^ constante, s[t[2]], s[t[3]], s[t[0]]];
+      constante = dobro(constante);
+    }
+    for (let j = 0; j < 4; j++) w[i + j] = w[i + j - 16] ^ t[j];
+  }
+  return w;
+}
+
+function aesBloco(bloco, rodadas) {
+  const s = aesCaixa();
+  let e = bloco.map((b, i) => b ^ rodadas[i]);
+  for (let r = 1; r <= 10; r++) {
+    e = e.map((b, i) => s[e[(i * 5) % 16]]);
+    if (r < 10) {
+      e = e.map((b, i) => {
+        const c = i - (i % 4);
+        const a1 = e[c + ((i + 1) % 4)];
+        return dobro(b) ^ dobro(a1) ^ a1 ^ e[c + ((i + 2) % 4)] ^ e[c + ((i + 3) % 4)];
+      });
+    }
+    e = e.map((b, i) => b ^ rodadas[r * 16 + i]);
+  }
+  return e;
+}
+
+function resto(a, m) {
+  const r = a % m;
+  return r < ZERO ? r + m : r;
+}
+
+function inverso(a, m) {
+  let r0 = m;
+  let r1 = resto(a, m);
+  let s0 = ZERO;
+  let s1 = UM;
+  while (r1 > ZERO) {
+    const q = r0 / r1;
+    const r2 = r0 - q * r1;
+    const s2 = s0 - q * s1;
+    r0 = r1; r1 = r2;
+    s0 = s1; s1 = s2;
+  }
+  return resto(s0, m);
+}
+
+function somar(a, b) {
+  if (!a || !b) return a || b;
+  const p = CURVA.p;
+  if (a[0] === b[0] && a[1] !== b[1]) return null;
+  const l = a[0] === b[0]
+    ? resto(TRES * (a[0] * a[0] - UM) * inverso(DOIS * a[1], p), p)
+    : resto((b[1] - a[1]) * inverso(b[0] - a[0], p), p);
+  const x = resto(l * l - a[0] - b[0], p);
+  return [x, resto(l * (a[0] - x) - a[1], p)];
+}
+
+function vezes(k, ponto) {
+  let r = null;
+  for (let q = ponto; k > ZERO; k >>= UM) {
+    if (k & UM) r = somar(r, q);
+    q = somar(q, q);
+  }
+  return r;
+}
+
+/** Número secreto entre 1 e n-1. */
+function sorteio() {
+  return resto(emNumero(aleatorio()), CURVA.n - UM) + UM;
+}
+
+/** 32 bytes imprevisíveis: cada UUID do Google traz 122 bits sorteados. */
+function aleatorio() {
+  return sha256(textoEmBytes([1, 2, 3, 4].map(() => Utilities.getUuid()).join('')));
+}
+
+// O Apps Script usa bytes de -128 a 127; as contas aqui usam de 0 a 255.
+function semSinal(bytes) { return bytes.map((b) => b & 255); }
+function comSinal(bytes) { return bytes.map((b) => (b > 127 ? b - 256 : b)); }
+function textoEmBytes(t) { return semSinal(Utilities.newBlob(t).getBytes()); }
+function base64url(bytes) { return Utilities.base64EncodeWebSafe(comSinal(bytes)).replace(/=+$/, ''); }
+function sha256(bytes) { return semSinal(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, comSinal(bytes))); }
+function hmac(chave, bytes) { return semSinal(Utilities.computeHmacSha256Signature(comSinal(bytes), comSinal(chave))); }
+function pontoEmBytes(p) { return [4].concat(emBytes(p[0], 32), emBytes(p[1], 32)); }
+function emNumero(bytes) { return BigInt('0x' + bytes.map((b) => ('0' + b.toString(16)).slice(-2)).join('')); }
+function emBytes(n, tamanho) {
+  const hex = n.toString(16).padStart(tamanho * 2, '0');
+  return hex.match(/../g).map((h) => parseInt(h, 16));
+}
+
 function nomeDoRemetente(from) {
   const m = /^\s*"?([^"<]*?)"?\s*<[^>]+>\s*$/.exec(from);
   return (m && m[1]) || from;
@@ -432,18 +871,19 @@ function paginaDeStatus(resposta) {
     }).join('');
     const ig = resposta.items[INSTAGRAM.id];
     linhas += '<li><b>' + escapar(INSTAGRAM.nome) + '</b><span>' +
-      escapar(ig ? ig.subject : resposta.notes[INSTAGRAM.id] || semDestaques()) + '</span></li></ul>';
+      escapar(ig ? ig.subject : resposta.notes[INSTAGRAM.id] || semDestaques()) + '</span></li>' +
+      '<li><b>Avisos dos suplementos</b><span>' + escapar(resposta.avisos.erro || resumoDosAvisos()) + '</span></li></ul>';
   }
   const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>body{font:16px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#000;color:#fff;' +
     'margin:0;padding:32px 22px}h1{font-size:22px;margin:0 0 6px}p{color:#aaa;margin:0 0 20px}' +
     'ul{list-style:none;padding:0;margin:0}li{background:#fff;color:#111;border-radius:14px;padding:12px 14px;' +
-    'margin:0 0 12px;box-shadow:0 5px 0 #9b0003}li span{display:block;color:#666;font-size:14px}' +
+    'margin:0 0 12px;box-shadow:0 5px 14px #ff6a1a}li span{display:block;color:#666;font-size:14px}' +
     '.err{color:#ff6b6b}</style></head><body>' +
     '<h1>' + (resposta.ok ? '✓ Servidor funcionando' : 'Algo precisa de ajuste') + '</h1>' +
     '<p>' + (resposta.ok ? 'Copie o endereço desta página (termina em /exec) e cole no app.' : '') + '</p>' +
     linhas + '</body></html>';
   return HtmlService.createHtmlOutput(html)
-    .setTitle('Newsletters — servidor')
+    .setTitle('Rotina — servidor')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }

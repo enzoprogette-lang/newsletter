@@ -1,5 +1,5 @@
-/* Newsletters — visual da tela inicial fiel ao mockup:
-   fundo preto, quadrados brancos em 2 colunas e brilho vermelho por baixo.
+/* Newsletters (por dentro da rotina): fundo preto, quadrados brancos em 2 colunas e
+   brilho laranja por baixo. A tela da rotina está em rotina.css.
    Cada linha é um assunto: dinheiro, ciência e IA, marketing, mundo e futebol. */
 
 @property --glow {
@@ -9,10 +9,13 @@
 }
 
 :root {
-  --tile: min(27.5vw, 13vh, 168px);
+  --topo-news: calc(env(safe-area-inset-top, 0px) + 60px);
+  --base-news: calc(env(safe-area-inset-bottom, 0px) + 50px);
+  --tile: min(27.5vw, (100vh - var(--topo-news) - var(--base-news)) / 6.1, 168px);
   --gap: calc(var(--tile) * 0.645);
   --radius: calc(var(--tile) * 0.09);
-  --red: 155 0 3;
+  --accent: 255 106 26;
+  --accent-deep: 176 60 4;  /* mesmo laranja, mais fundo: textos sobre branco */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -53,10 +56,11 @@ button { font: inherit; color: inherit; }
 /* ---------- Tela inicial ---------- */
 
 #home {
-  position: fixed;
+  position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
+  padding: var(--topo-news) 0 var(--base-news);
   transition: transform 420ms var(--ease-emph), opacity 420ms var(--ease-emph);
 }
 
@@ -73,7 +77,7 @@ button { font: inherit; color: inherit; }
 
 /* Tela deitada ou computador: 4 colunas × 2 linhas. */
 @media (min-aspect-ratio: 1/1) {
-  :root { --tile: min(14vw, 24vh, 168px); }
+  :root { --tile: min(14vw, (100vh - var(--topo-news) - var(--base-news)) / 2.9, 168px); }
   .grid { grid-template-columns: repeat(4, var(--tile)); }
 }
 
@@ -88,7 +92,9 @@ button { font: inherit; color: inherit; }
   background: #fff;
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 calc(var(--tile) * 0.056) calc(var(--tile) * 0.042) 0 rgb(var(--red) / var(--glow));
+  box-shadow:
+    0 calc(var(--tile) * 0.05) calc(var(--tile) * 0.05) 0 rgb(var(--accent) / calc(var(--glow) * 0.9)),
+    0 calc(var(--tile) * 0.12) calc(var(--tile) * 0.3) 0 rgb(var(--accent-deep) / calc(var(--glow) * 0.75));
   transition:
     transform 220ms var(--ease-out),
     box-shadow 220ms var(--ease-out),
@@ -104,10 +110,12 @@ button { font: inherit; color: inherit; }
   pointer-events: none;
 }
 
-/* Toque: o quadrado "afunda" sobre o brilho vermelho, como uma tecla. */
+/* Toque: o quadrado "afunda" sobre o brilho, como uma tecla. */
 .tile.pressed {
   transform: translateY(calc(var(--tile) * 0.03)) scale(0.965);
-  box-shadow: 0 calc(var(--tile) * 0.018) calc(var(--tile) * 0.03) 0 rgb(var(--red) / var(--glow));
+  box-shadow:
+    0 calc(var(--tile) * 0.018) calc(var(--tile) * 0.035) 0 rgb(var(--accent) / calc(var(--glow) * 0.9)),
+    0 calc(var(--tile) * 0.05) calc(var(--tile) * 0.2) 0 rgb(var(--accent-deep) / calc(var(--glow) * 0.75));
   transition-duration: 90ms, 90ms, 700ms;
 }
 
@@ -118,7 +126,7 @@ button { font: inherit; color: inherit; }
 .tile:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
 
 #status {
-  position: fixed;
+  position: absolute;
   left: 50%;
   bottom: calc(var(--safe-bottom) + 14px);
   transform: translateX(-50%);
@@ -126,7 +134,7 @@ button { font: inherit; color: inherit; }
   padding: 10px 14px;
   border: 0;
   background: none;
-  color: #5c5c5c;
+  color: #85827d;
   font-size: 12px;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -136,7 +144,7 @@ button { font: inherit; color: inherit; }
   transition: color 200ms ease, opacity 300ms ease;
 }
 
-#status.alert { color: #a3a3a3; }
+#status.alert { color: #b9b6b0; }
 #status:empty { opacity: 0; pointer-events: none; }
 
 /* ---------- Leitor ---------- */
@@ -350,7 +358,7 @@ button { font: inherit; color: inherit; }
   width: 26px;
   height: 26px;
   border: 2.5px solid #e6e6e6;
-  border-top-color: rgb(var(--red));
+  border-top-color: rgb(var(--accent));
   border-radius: 50%;
   animation: spin 800ms linear infinite;
 }
@@ -432,10 +440,10 @@ button { font: inherit; color: inherit; }
   margin: 0 auto;
   padding: 10px 22px calc(var(--safe-bottom) + 18px);
   overflow-y: auto;
-  border-radius: 24px 24px 0 0;
-  background: #fff;
-  color: #111;
-  box-shadow: 0 -12px 40px rgb(var(--red) / 0.22);
+  border-radius: 28px 28px 0 0;
+  background: linear-gradient(#33322f, #211f1e 60%, #1a1918);
+  color: #e8e5df;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 -14px 56px rgb(var(--accent) / 0.3);
   transform: translateY(105%);
   transition: transform 420ms var(--ease-emph);
   -webkit-user-select: text;
@@ -449,7 +457,7 @@ button { font: inherit; color: inherit; }
   height: 5px;
   margin: 0 auto 14px;
   border-radius: 3px;
-  background: #ddd;
+  background: #5b5955;
 }
 
 .card h2 {
@@ -463,8 +471,10 @@ button { font: inherit; color: inherit; }
   margin: 0 0 18px;
   font-size: 15px;
   line-height: 1.45;
-  color: #555;
+  color: #b3b0aa;
 }
+
+.lead b { color: #e8e5df; }
 
 .field {
   display: flex;
@@ -472,8 +482,12 @@ button { font: inherit; color: inherit; }
   gap: 8px;
   padding: 4px 4px 4px 14px;
   border-radius: 14px;
-  background: #f2f2f2;
+  background: #080808;
+  box-shadow: inset 0 2px 6px #000, 0 1px 0 rgb(255 255 255 / 0.12);
 }
+
+.field:focus-within { outline: 2px solid rgb(var(--accent) / 0.8); outline-offset: 2px; }
+.field input::placeholder { color: #85827d; }
 
 .field input {
   flex: 1;
@@ -482,7 +496,7 @@ button { font: inherit; color: inherit; }
   border: 0;
   outline: none;
   background: none;
-  color: #111;
+  color: #e8e5df;
   font: inherit;
   font-size: 16px;
 }
@@ -492,8 +506,8 @@ button { font: inherit; color: inherit; }
   padding: 10px 14px;
   border: 0;
   border-radius: 10px;
-  background: #e3e3e3;
-  color: #111;
+  background: linear-gradient(#4b4945, #353330);
+  color: #e8e5df;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -515,23 +529,33 @@ button { font: inherit; color: inherit; }
   margin-top: 14px;
   background: #111;
   color: #fff;
-  box-shadow: 0 5px 0 0 rgb(var(--red));
+  box-shadow: 0 5px 0 0 rgb(var(--accent)), 0 10px 22px -4px rgb(var(--accent) / 0.45);
 }
 
 .primary:active {
   transform: translateY(3px);
-  box-shadow: 0 2px 0 0 rgb(var(--red));
+  box-shadow: 0 2px 0 0 rgb(var(--accent)), 0 4px 12px -2px rgb(var(--accent) / 0.45);
 }
 
 .primary[disabled] { opacity: 0.55; cursor: default; }
 
-.secondary {
-  margin-top: 10px;
-  background: #f2f2f2;
-  color: #111;
+/* No cartão, a tecla principal é laranja; no leitor, que é branco, continua preta. */
+.card .primary {
+  background: linear-gradient(#ff9a5c, rgb(var(--accent)) 60%);
+  color: #1a0800;
+  box-shadow: 0 5px 0 0 rgb(var(--accent-deep)), 0 12px 26px -4px rgb(var(--accent) / 0.4);
 }
 
-.secondary:active { background: #e6e6e6; }
+.card .primary:active { box-shadow: 0 2px 0 0 rgb(var(--accent-deep)), 0 5px 14px -2px rgb(var(--accent) / 0.4); }
+
+.secondary {
+  margin-top: 10px;
+  background: linear-gradient(#45433f, #33312e);
+  color: #e8e5df;
+}
+
+.secondary:active { background: #2b2927; }
+.card .primary + .secondary { margin-top: 16px; }
 
 .report {
   margin: 18px 0 4px;
@@ -541,7 +565,8 @@ button { font: inherit; color: inherit; }
 }
 
 .report .msg { margin: 0 0 10px; }
-.report .msg.err { color: rgb(var(--red)); }
+.report .msg.err { color: #ffaa70; }
+.report .msg a { color: inherit; font-weight: 600; }
 
 .report ul {
   margin: 0;
@@ -554,7 +579,7 @@ button { font: inherit; color: inherit; }
   gap: 10px;
   align-items: center;
   padding: 8px 0;
-  border-top: 1px solid #efefef;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
 }
 
 .report li img {
@@ -565,7 +590,7 @@ button { font: inherit; color: inherit; }
 }
 
 .report li b { display: block; font-weight: 600; }
-.report li span { display: block; color: #777; font-size: 13px; }
+.report li span { display: block; color: #a8a59f; font-size: 13px; }
 
 .help {
   margin: 16px 0 0;
@@ -573,7 +598,7 @@ button { font: inherit; color: inherit; }
   font-size: 14px;
 }
 
-.help a { color: #111; font-weight: 600; }
+.help a { color: #e8e5df; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

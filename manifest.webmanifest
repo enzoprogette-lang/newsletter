@@ -1,7 +1,7 @@
 {
-  "name": "Newsletters",
-  "short_name": "Newsletters",
-  "description": "Suas newsletters do dia, num toque.",
+  "name": "Rotina",
+  "short_name": "Rotina",
+  "description": "Sua rotina, com as newsletters por dentro.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

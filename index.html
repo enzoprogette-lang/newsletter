@@ -8,44 +8,67 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Newsletters">
+  <meta name="apple-mobile-web-app-title" content="Rotina">
   <meta name="format-detection" content="telephone=no">
-  <title>Newsletters</title>
+  <title>Rotina</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="preload" href="fonts/departure-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="rotina.css">
 </head>
 <body>
-  <main id="home">
-    <div class="grid">
-      <button class="tile" type="button" data-id="money" aria-label="Money Stuff">
-        <img src="tiles/money.jpg" alt="" draggable="false">
-      </button>
-      <button class="tile" type="button" data-id="investimentos" aria-label="Morning Times">
-        <img src="tiles/investimentos.jpg" alt="" draggable="false">
-      </button>
-      <button class="tile" type="button" data-id="nature" aria-label="Nature Briefing">
-        <img src="tiles/nature.jpg" alt="" draggable="false">
-      </button>
-      <button class="tile" type="button" data-id="ia" aria-label="Rolou na IA">
-        <img src="tiles/ia.jpg" alt="" draggable="false">
-      </button>
-      <button class="tile" type="button" data-id="marketing" aria-label="Marketing Examples">
-        <img src="tiles/marketing.jpg" alt="" draggable="false">
-      </button>
-      <button class="tile" type="button" data-id="mktdigital" aria-label="Meio &amp; Mensagem">
-        <img src="tiles/mktdigital.jpg" alt="" draggable="false">
-      </button>
-      <button class="tile" type="button" data-id="mundo" aria-label="Meio">
-        <img src="tiles/mundo.jpg" alt="" draggable="false">
-      </button>
-      <button class="tile" type="button" data-id="interativo" aria-label="Futebol Interativo">
-        <img src="tiles/futebol.jpg" alt="" draggable="false">
-      </button>
-    </div>
-    <button id="status" type="button"></button>
+  <div class="ambiente" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <!-- Tela principal: rotina.js monta os aparelhos com os textos de minha-rotina.js -->
+  <main id="rotina">
+    <h1 class="sr-only">Rotina</h1>
+    <div class="coluna"></div>
   </main>
+  <div class="letreiro" aria-hidden="true"></div>
+
+  <!-- App de newsletters, por dentro do app de rotina -->
+  <section id="news" role="dialog" aria-modal="true" aria-labelledby="news-titulo" aria-hidden="true">
+    <div class="news-fundo" aria-hidden="true"></div>
+    <header class="news-topo">
+      <button class="tecla redonda news-voltar" type="button" aria-label="Voltar para a rotina">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5m6-6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h2 id="news-titulo">Newsletters</h2>
+    </header>
+    <div id="home">
+      <div class="grid">
+        <button class="tile" type="button" data-id="money" aria-label="Money Stuff">
+          <img src="tiles/money.jpg" alt="" draggable="false">
+        </button>
+        <button class="tile" type="button" data-id="investimentos" aria-label="Morning Times">
+          <img src="tiles/investimentos.jpg" alt="" draggable="false">
+        </button>
+        <button class="tile" type="button" data-id="nature" aria-label="Nature Briefing">
+          <img src="tiles/nature.jpg" alt="" draggable="false">
+        </button>
+        <button class="tile" type="button" data-id="ia" aria-label="Rolou na IA">
+          <img src="tiles/ia.jpg" alt="" draggable="false">
+        </button>
+        <button class="tile" type="button" data-id="marketing" aria-label="Marketing Examples">
+          <img src="tiles/marketing.jpg" alt="" draggable="false">
+        </button>
+        <button class="tile" type="button" data-id="mktdigital" aria-label="Meio &amp; Mensagem">
+          <img src="tiles/mktdigital.jpg" alt="" draggable="false">
+        </button>
+        <button class="tile" type="button" data-id="mundo" aria-label="Meio">
+          <img src="tiles/mundo.jpg" alt="" draggable="false">
+        </button>
+        <button class="tile" type="button" data-id="interativo" aria-label="Futebol Interativo">
+          <img src="tiles/futebol.jpg" alt="" draggable="false">
+        </button>
+      </div>
+      <button id="status" type="button"></button>
+    </div>
+    <div class="news-borda" aria-hidden="true"></div>
+  </section>
 
   <section id="reader" role="dialog" aria-modal="true" aria-labelledby="bar-name" aria-hidden="true">
     <div class="sheet">
@@ -76,7 +99,7 @@
     <div class="card">
       <div class="grab" aria-hidden="true"></div>
       <h2 id="setup-title">Conectar ao Gmail</h2>
-      <p class="lead">O app busca as newsletters por um pequeno servidor seu no Google (Apps Script), só com permissão de leitura. Copie o endereço que termina em <b>/exec</b> e cole aqui.</p>
+      <p class="lead">Um pequeno servidor seu no Google (Apps Script) busca as newsletters, só com permissão de leitura, e manda os avisos dos suplementos. Copie o endereço que termina em <b>/exec</b> e cole aqui.</p>
       <form class="connect" novalidate>
         <label class="field">
           <span class="sr-only">Endereço do Apps Script</span>
@@ -95,6 +118,9 @@
     </div>
   </section>
 
+  <script src="minha-rotina.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="avisos.js" defer></script>
+  <script src="rotina.js" defer></script>
 </body>
 </html>

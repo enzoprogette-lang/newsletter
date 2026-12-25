@@ -1,7 +1,22 @@
-# Newsletters
+# Rotina
 
-Um app simples para ler, num toque, as newsletters que chegam no seu Gmail e as novidades do
-Futebol Interativo no Instagram. Cada linha da tela é um assunto:
+O app da sua rotina, com as newsletters por dentro. Ele avisa a hora dos suplementos mesmo fechado.
+
+| Parte da tela | O que tem |
+|---|---|
+| **Letreiro** | O lembrete que passa no topo |
+| **Horários e situações de rotina diversas** | Pós-treino e momentos livres, com a prioridade 01 em destaque |
+| **Parte da noite** | Da janta à hora de dormir. O ponteiro mostra a hora de agora, e o próximo horário fica aceso |
+| **Avisos** | A chave que liga as notificações: **20:30 Shake** e **21:30 Tomar melatonina** |
+| **Newsletters** | Abre o app de newsletters. Cada LED aceso é uma edição nova |
+
+Para mudar um texto ou um horário, edite [`minha-rotina.js`](minha-rotina.js) aqui no GitHub: tudo o que aparece
+na rotina está nesse arquivo. Depois, abra o app, feche e abra de novo: ele já vem com a mudança e reprograma os
+avisos sozinho.
+
+## Newsletters
+
+As que chegam no seu Gmail e as novidades do Futebol Interativo no Instagram. Cada linha é um assunto:
 
 | Assunto | Esquerda | Direita |
 |---|---|---|
@@ -24,10 +39,10 @@ tem um botão para isso):
 
 ## Como usar
 
-Você abre o app de manhã, toca num quadrado e a edição mais recente abre na hora. Tudo se atualiza
+Toque em **Newsletters**, depois num quadrado, e a edição mais recente abre na hora. Tudo se atualiza
 sozinho: cada vez que você abre o app (ou volta para ele), ele busca as edições novas no seu Gmail.
 
-- **Brilho vermelho forte** embaixo do quadrado = edição nova que você ainda não leu.
+- **Brilho laranja forte** embaixo do quadrado = edição nova que você ainda não leu.
 - Depois de ler, o brilho fica discreto até chegar a próxima edição.
 - No **Futebol Interativo**, os posts vêm ao vivo do Instagram e o brilho acende uma vez por dia. Com os
   [destaques](#destaques-do-futebol-interativo-opcional) ligados, acende só quando há post importante.
@@ -36,11 +51,11 @@ sozinho: cada vez que você abre o app (ou volta para ele), ele busca as ediçõ
 
 ## Como funciona
 
-1. **O app** (esta pasta) fica hospedado de graça no GitHub Pages e você instala no celular como um app,
-   com o seu ícone "N".
+1. **O app** (esta pasta) fica hospedado de graça no GitHub Pages e você instala no celular como um app.
 2. **Um servidor seu no Google** (Google Apps Script, grátis) procura no seu Gmail a edição mais recente
-   de cada newsletter. Ele tem **permissão só de leitura**: não envia, não apaga e não altera nada.
-3. O app guarda as edições no próprio celular, então abre na hora (e funciona até sem internet).
+   de cada newsletter. No Gmail, ele tem **permissão só de leitura**: não envia, não apaga e não altera nada.
+3. **Na hora de cada suplemento**, esse mesmo servidor acorda sozinho e manda a notificação para o celular.
+4. O app guarda as edições no próprio celular, então abre na hora (e funciona até sem internet).
 
 A instalação é feita **uma vez só** e leva uns 10 minutos.
 
@@ -56,7 +71,7 @@ A instalação é feita **uma vez só** e leva uns 10 minutos.
 ## Passo 2 — Criar o seu servidor no Google (5 minutos, no computador)
 
 1. Acesse **https://script.google.com** (com a conta do Gmail que recebe as newsletters) e clique em
-   **Novo projeto**. Clique em "Projeto sem título" e dê o nome **Newsletters**.
+   **Novo projeto**. Clique em "Projeto sem título" e dê o nome **Rotina**.
 2. Abra o arquivo [`apps-script/Code.gs`](apps-script/Code.gs) aqui no GitHub, clique no botão
    **Copy raw file** (ícone de copiar) e cole no lugar de todo o conteúdo do `Código.gs` do editor.
 3. No menu da esquerda, clique na engrenagem **Configurações do projeto** e marque
@@ -68,8 +83,9 @@ A instalação é feita **uma vez só** e leva uns 10 minutos.
    - *Quem pode acessar*: **Qualquer pessoa**
    - Clique em **Implantar**.
 6. Clique em **Autorizar acesso**, escolha sua conta e, na tela "O Google não verificou este app",
-   clique em **Avançado** → **Acessar Newsletters (não seguro)** → **Permitir**.
-   É o seu próprio script, por isso o aviso. A única permissão pedida é **ver suas mensagens de e-mail**.
+   clique em **Avançado** → **Acessar Rotina (não seguro)** → **Permitir**.
+   É o seu próprio script, por isso o aviso. São três permissões: **ver suas mensagens de e-mail** (para as
+   newsletters), **conectar a um serviço externo** e **rodar quando você não está presente** (para os avisos).
 7. Copie o **URL do app da Web** (termina em `/exec`). Para conferir, abra esse endereço no navegador:
    deve aparecer **"✓ Servidor funcionando"** com a lista das newsletters.
 
@@ -79,28 +95,39 @@ A instalação é feita **uma vez só** e leva uns 10 minutos.
 
 1. No **Safari**, abra **https://enzoprogette-lang.github.io/newsletter/**
 2. Toque em **Compartilhar** (quadrado com seta) → **Adicionar à Tela de Início** → **Adicionar**.
-3. Abra o app pelo ícone "N" novo, cole o endereço `/exec` e toque em **Conectar**.
+3. Abra o app pelo ícone novo, toque em **Newsletters**, cole o endereço `/exec` e toque em **Conectar**.
+4. Volte para a rotina, ligue a chave **Avisos** e toque em **Permitir**. Um aviso de teste chega na hora.
 
 > Para levar o endereço do computador para o celular: mande para você mesmo (WhatsApp, e-mail, Notas)
 > ou, com Mac e iPhone, copie num e cole no outro.
 > Conecte **pelo ícone da Tela de Início**: no iPhone, o app instalado não compartilha dados com o Safari.
 
 **Android**: no Chrome, abra o mesmo endereço → menu **⋮** → **Instalar app** (ou "Adicionar à tela inicial").
+Depois siga os itens 3 e 4 acima.
 
-Pronto. Daqui em diante é só abrir o app.
+Pronto. Daqui em diante é só abrir o app. No iPhone, os avisos precisam do iOS 16.4 ou mais novo.
 
 ---
 
 ## Atualizar o servidor
 
-Já tinha instalado o app antes? O app se atualiza sozinho, mas o servidor no Google é seu e precisa ser
-trocado à mão (2 minutos, no computador). Até lá, o app avisa "Falta atualizar o servidor".
+Já usava o app de newsletters? O app se atualiza sozinho (abra, feche e abra de novo), mas o servidor no Google
+é seu e precisa ser trocado à mão (5 minutos, no computador). Até lá, as newsletters continuam funcionando e só
+os avisos ficam de fora.
 
-1. Abra o projeto **Newsletters** em https://script.google.com
-2. Copie o [`Code.gs`](apps-script/Code.gs) novo, cole no lugar de todo o antigo e salve (**Ctrl/Cmd + S**).
-3. **Implantar** → **Gerenciar implantações** → lápis → *Versão*: **Nova versão** → **Implantar**.
+1. Abra o seu projeto em https://script.google.com (antes ele se chamava **Newsletters**).
+2. Copie o [`Code.gs`](apps-script/Code.gs) novo e cole no lugar de todo o antigo.
+3. Faça o mesmo com o [`appsscript.json`](apps-script/appsscript.json). Se ele não aparece na lista de arquivos,
+   marque **"Mostrar o arquivo de manifesto"** na engrenagem **Configurações do projeto**.
+4. Salve (**Ctrl/Cmd + S**), escolha a função **testar** no topo do editor e clique em **Executar**. O Google pede
+   as duas permissões dos avisos: autorize como na primeira vez (**Avançado** → **Acessar…** → **Permitir**).
+5. **Implantar** → **Gerenciar implantações** → lápis → *Versão*: **Nova versão** → **Implantar**.
+6. No celular, abra o app e ligue a chave **Avisos**. Um aviso de teste chega na hora.
 
-O endereço `/exec` continua o mesmo e o Google não pede permissão nova.
+O endereço `/exec` continua o mesmo. Faça o item 4 antes do 5: sem autorizar, a versão nova não responde.
+
+> **Nome e ícone novos**: o celular só troca o "N" pelo ícone da rotina se você remover o app e adicionar de novo.
+> Isso apaga o que estava salvo nele, então tenha o endereço `/exec` à mão para conectar outra vez.
 
 ## Destaques do Futebol Interativo (opcional)
 
@@ -121,18 +148,9 @@ Passo a passo (uns 20 minutos):
    permissões `instagram_basic`, `instagram_manage_insights`, `pages_read_engagement` e `pages_show_list`.
 3. No Apps Script, em **Configurações do projeto** → **Propriedades do script**, crie `IG_APP_ID`,
    `IG_APP_SECRET` e `IG_TOKEN` com esses três valores. Nunca coloque esses valores no código nem no GitHub.
-4. No `appsscript.json`, acrescente a permissão de acesso externo e salve:
-
-   ```json
-   "oauthScopes": [
-     "https://www.googleapis.com/auth/gmail.readonly",
-     "https://www.googleapis.com/auth/script.external_request"
-   ],
-   ```
-
-5. No editor, escolha a função **conectarInstagram**, clique em **Executar** e autorize. O registro deve
+4. No editor, escolha a função **conectarInstagram**, clique em **Executar** e autorize. O registro deve
    mostrar "Conectado!" e dizer até quando a conexão vale.
-6. Publique uma **Nova versão** da implantação (veja "Atualizar o servidor").
+5. Publique uma **Nova versão** da implantação (veja "Atualizar o servidor").
 
 Para mudar os assuntos, edite `TEMAS` no topo do `Code.gs`. A separação é por palavras-chave, então às vezes
 um post bom fica de fora: todos continuam logo abaixo, em "Últimos posts".
@@ -141,15 +159,18 @@ um post bom fica de fora: todos continuam logo abaixo, em "Últimos posts".
 
 ## Privacidade e segurança
 
-- O servidor roda **na sua conta Google** e só tem permissão de **leitura** do Gmail.
+- O servidor roda **na sua conta Google** e, no Gmail, só tem permissão de **leitura**.
 - Ele só procura **as newsletters da tabela**: as buscas ficam fixas no código, ninguém consegue pedir outros e-mails.
 - O endereço `/exec` funciona como uma senha: quem tiver o endereço consegue ler essas newsletters.
   Não compartilhe.
 - O quadrado do Futebol Interativo carrega a página do Instagram dentro do app, direto da Meta, e só quando você
   o abre. O servidor só acessa a Meta se você ligar os destaques, e as chaves ficam guardadas na sua conta Google.
-- As edições ficam salvas **só no seu celular**. Este repositório não contém nenhum e-mail seu.
-- Para desligar tudo: em https://myaccount.google.com/permissions, remova o acesso do "Newsletters"
-  (ou, no Apps Script, **Implantar** → **Gerenciar implantações** → arquivar).
+- Os avisos passam pelo serviço de notificações da Apple (ou do Google), como os de qualquer app. Eles vão cifrados
+  e levam só o horário; o texto já está no celular. As chaves são criadas e guardadas na sua conta Google.
+- As edições ficam salvas **só no seu celular**. Este repositório não contém nenhum e-mail seu, mas é público:
+  quem abrir o site vê os textos da rotina que estão em `minha-rotina.js`.
+- Para desligar tudo: em https://myaccount.google.com/permissions, remova o acesso do projeto
+  (ou, no Apps Script, **Implantar** → **Gerenciar implantações** → arquivar). Só os avisos: desligue a chave no app.
 
 ## Ajustes
 
@@ -160,6 +181,11 @@ O endereço `/exec` continua o mesmo.
 
 ## Problemas comuns
 
+- **O aviso de teste não chegou**: confira em **Ajustes** → **Notificações** → **Rotina** se estão permitidas (com o
+  ícone antigo, o nome lá é **Newsletters**) e se o iPhone não está no modo Foco. No iPhone, os avisos só funcionam
+  no app aberto pelo ícone da Tela de Início.
+- **Um aviso atrasou ou não veio**: o servidor acorda 2 minutos antes e espera a hora certa, mas o Google às vezes
+  atrasa. Sem internet no celular, o aviso ainda vale por 30 minutos. No Apps Script, **Execuções** mostra cada envio.
 - **"Não consegui falar com o servidor"**: confira se *Quem pode acessar* está como **Qualquer pessoa**
   (e não "Qualquer pessoa com Conta do Google") e se o endereço termina em `/exec`.
 - **"A Gmail API não está ativada"**: no editor do Apps Script, clique em **Serviços (+)** →
@@ -175,8 +201,11 @@ O endereço `/exec` continua o mesmo.
 
 | Arquivo | Para quê |
 |---|---|
-| `index.html`, `app.css`, `app.js` | O app: tela inicial, animação e leitor |
-| `sw.js`, `manifest.webmanifest` | Instalação na tela inicial e uso offline |
-| `icons/` | Ícone "N" do app |
-| `tiles/` | Figuras dos quadrados |
+| `minha-rotina.js` | Os textos e horários da rotina: é aqui que você mexe |
+| `rotina.js`, `rotina.css` | A tela da rotina: letreiro, aparelhos, mostrador e LEDs |
+| `avisos.js` | A chave que liga as notificações |
+| `index.html`, `app.css`, `app.js` | A página e o app de newsletters: grade, animação e leitor |
+| `sw.js`, `manifest.webmanifest` | Instalação na tela inicial, uso offline e o texto das notificações |
+| `fonts/` | As letras Departure Mono e Geist, com as licenças (SIL Open Font License) |
+| `icons/`, `tiles/` | Ícone do app e figuras dos quadrados |
 | `apps-script/` | O servidor (Google Apps Script) |
