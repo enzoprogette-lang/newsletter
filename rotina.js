@@ -3,7 +3,7 @@
 // Tela principal: monta os aparelhos da rotina com os textos de minha-rotina.js.
 (() => {
   const R = self.ROTINA;
-  const { APP, Momentos, Editor } = self;
+  const { APP, Momentos, Editor, Ideias } = self;
   const { ICONES, SINAIS, el, svg, matriz, numero } = self.Desenhos;
   const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -136,7 +136,7 @@
     const quadro = (t) => {
       requestAnimationFrame(quadro);
       const dt = Math.min(200, t - ultimo);
-      if (APP.newsletters.aberta()) { ultimo = t; return; }
+      if (APP.coberta()) { ultimo = t; return; }
       if (espera > 0) { espera -= dt; ultimo = t; return; }
       if (dt < COLUNA_MS - 4) return;
       ultimo = t;
@@ -243,17 +243,25 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Newsletters: um LED por newsletter, aceso quando há edição nova.
+  // Aparelhos que abrem outra tela: a tecla laranja mostra que são botões
   // ---------------------------------------------------------------------------
-  function widgetNewsletters() {
+  function aparelhoQueAbre(id, titulo, tela, abrir) {
     const seta = svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' },
       svg('path', { d: 'M5 12h14m-6-6l6 6-6 6', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-    const canais = el('span', { class: 'tela canais', 'aria-hidden': 'true' });
-    const botao = el('button', { class: 'aparelho abre', id: 'abrir-news', type: 'button' },
+    const botao = el('button', { class: 'aparelho abre', id, type: 'button' },
       el('span', { class: 'placa' },
-        el('span', { class: 'forte' }, 'Newsletters'),
+        el('span', { class: 'forte' }, titulo),
         el('span', { class: 'tecla' }, seta)),
-      canais);
+      tela);
+    APP.afundar(botao);
+    botao.addEventListener('click', (e) => abrir(botao, e));
+    return botao;
+  }
+
+  // Um LED por newsletter, aceso quando há edição nova.
+  function widgetNewsletters() {
+    const canais = el('span', { class: 'tela canais', 'aria-hidden': 'true' });
+    const botao = aparelhoQueAbre('abrir-news', 'Newsletters', canais, (origem) => APP.newsletters.abrir(origem));
 
     const atualizar = () => {
       const lista = APP.newsletters.lista();
@@ -266,18 +274,36 @@
     };
     document.addEventListener('newsletters', atualizar);
     atualizar();
+    return botao;
+  }
 
-    const solta = () => setTimeout(() => botao.classList.remove('pressed'), 110);
-    botao.addEventListener('pointerdown', (e) => { if (!(e.button > 0)) botao.classList.add('pressed'); });
-    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) botao.addEventListener(ev, solta);
-    botao.addEventListener('click', () => APP.newsletters.abrir(botao));
+  // Um visor por prazo, com quantas ideias há e a última. Tocar num deles abre direto nele.
+  function widgetIdeias() {
+    const visores = el('span', { class: 'visores', 'aria-hidden': 'true' });
+    const botao = aparelhoQueAbre('abrir-ideias', 'Ideias', visores, (origem, e) => {
+      const visor = e.target.closest('.visor');
+      Ideias.abrir(origem, visor && visor.dataset.prazo);
+    });
+
+    const atualizar = () => {
+      const resumo = Ideias.resumo();
+      visores.replaceChildren(...resumo.map((p) => el('span', { class: `tela visor ${p.id}`, 'data-prazo': p.id },
+        numero(String(p.total), { passo: 3.8, ponto: 2.9, classe: p.id === 'curto' ? 'laranja' : '' }),
+        el('span', { class: 'visor-texto' },
+          el('span', { class: 'rotulo' }, p.nome),
+          el('span', { class: 'ultima' }, p.ultima || 'Nenhuma ideia ainda')))));
+      botao.setAttribute('aria-label', `Abrir Ideias: ${resumo.map((p) => `${p.total} de ${p.nome.toLowerCase()}`).join(', ')}`);
+    };
+    document.addEventListener('ideias', atualizar);
+    atualizar();
     return botao;
   }
 
   // ---------------------------------------------------------------------------
   // Início
   // ---------------------------------------------------------------------------
-  document.querySelector('#rotina .coluna').append(widgetDia(R.dia), widgetNewsletters(), widgetDiversas(R.diversas));
+  document.querySelector('#rotina .coluna')
+    .append(widgetDia(R.dia), widgetNewsletters(), widgetDiversas(R.diversas), widgetIdeias());
   letreiro(document.querySelector('.letreiro'), R.letreiro);
   Momentos.copiar();
 
@@ -292,7 +318,7 @@
     navigator.serviceWorker.addEventListener('message', async (e) => {
       if (!e.data || e.data.tipo !== 'dia') return;
       Editor.fechar();
-      await APP.newsletters.fechar();
+      await APP.fecharTudo();
       irParaDia(true);
     });
   }

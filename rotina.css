@@ -91,7 +91,7 @@
   transition: transform 460ms var(--ease-emph), opacity 460ms var(--ease-emph);
 }
 
-#rotina.behind { transform: scale(0.94); opacity: 0.35; }
+#rotina.behind { transform: scale(0.94); opacity: 0; }
 
 .coluna {
   display: grid;
@@ -834,8 +834,9 @@
 /* O que não vale para o que está sendo editado some. */
 .aviso .so-momento, .sem-hora-certa .com-hora, .card:not(.sem-hora-certa) .sem-hora { display: none; }
 
-/* Seletor de duas posições. */
+/* Seletor de duas posições: a peça corre de um lado (0) para o outro (1). */
 .seletor {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 4px;
@@ -844,6 +845,18 @@
   box-shadow: inset 0 2px 6px #000, 0 1px 0 rgb(255 255 255 / 0.12);
 }
 
+.seletor::before {
+  content: "";
+  position: absolute;
+  inset: 4px 50% 4px 4px;
+  border-radius: 13px;
+  background: linear-gradient(#55534f, #383633);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 2px 5px #000;
+  transform: translateX(calc(var(--lado, 0) * 100%));
+  transition: transform 260ms var(--ease-out);
+}
+
+.seletor:has(label:last-child :checked) { --lado: 1; }
 .seletor label { position: relative; cursor: pointer; }
 .seletor input, .icones input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 
@@ -858,11 +871,7 @@
   transition: color 160ms ease;
 }
 
-.seletor input:checked + span {
-  color: var(--tinta);
-  background: linear-gradient(#55534f, #383633);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 2px 5px #000;
-}
+.seletor input:checked + span { color: var(--tinta); }
 
 /* Visor do horário: a mesma luz do mostrador. */
 .horario {
@@ -952,7 +961,7 @@
   transition: transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
 
-.abre.pressed {
+.abre.pressed, .tile.pressed {
   transform: translateY(4px);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.16),
@@ -1009,14 +1018,11 @@
 
 .canal { display: grid; justify-items: center; gap: 10px; min-width: 0; }
 
-/* As figurinhas brancas viram desenho claro no vidro preto. */
 .canal img {
+  --brilho: 0.62;
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 8px;
-  filter: invert(1) grayscale(1) brightness(0.62);
-  mix-blend-mode: screen;
   transition: filter 500ms ease;
 }
 
@@ -1028,7 +1034,7 @@
   transition: background-color 500ms ease, box-shadow 500ms ease;
 }
 
-.canal.nova img { filter: invert(1) grayscale(1) brightness(1); }
+.canal.nova img { --brilho: 1; }
 
 .canal.nova i {
   background: rgb(var(--laranja));
@@ -1048,12 +1054,24 @@
 
 #news.open { visibility: visible; pointer-events: auto; }
 
+/* As mesmas luzes e o mesmo grão da rotina. */
 .news-fundo {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(90% 34% at 50% 104%, rgb(var(--brasa) / 0.34), rgb(var(--brasa) / 0.12) 48%, transparent 84%),
-    radial-gradient(80% 26% at 50% -6%, rgb(150 147 141 / 0.2), transparent 84%);
+    radial-gradient(circle 31vmax at calc(100% + 5vmax) 17vmax, rgb(var(--laranja) / 0.62), rgb(var(--laranja) / 0.4) 26%,
+      rgb(var(--brasa) / 0.22) 52%, rgb(var(--brasa) / 0.07) 76%, transparent),
+    radial-gradient(circle 31vmax at -7vmax calc(100% - 13vmax), rgb(150 147 142 / 0.4), rgb(120 118 114 / 0.24) 30%,
+      rgb(90 88 85 / 0.1) 60%, transparent),
+    #050505;
+}
+
+.news-fundo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  background: url("icons/grao.png") 0 0 / 128px;
 }
 
 .news-topo {
@@ -1064,7 +1082,7 @@
   z-index: 2;
   display: flex;
   align-items: center;
-  height: 60px;
+  height: 66px;
   padding: 0 var(--margem);
   pointer-events: none;
 }
@@ -1078,14 +1096,14 @@
   letter-spacing: 0.02em;
   text-transform: uppercase;
   text-align: center;
-  color: var(--tinta-2);
+  color: #d3d0ca;
 }
 
 .news-voltar { pointer-events: auto; }
 
 .news-borda {
   position: absolute;
-  top: calc(var(--safe-top) + 60px);
+  top: calc(var(--safe-top) + 66px);
   bottom: 0;
   left: 0;
   width: 18px;
@@ -1096,6 +1114,127 @@
 .news-topo, #news #home { transition: opacity 260ms ease, transform 420ms var(--ease-emph); }
 #news.entering .news-topo, #news.entering #home { opacity: 0; transition: none; }
 #news.leaving .news-topo, #news.leaving #home { opacity: 0; transition: opacity 140ms ease; }
+
+/* ---------- Ideias: o aparelho da tela principal ---------- */
+
+.abre .visores { margin: 0; }
+.abre .visor { min-height: 148px; }
+.visor.curto { --luz: radial-gradient(110% 90% at 0% 112%, rgb(var(--laranja) / 0.85), rgb(var(--brasa) / 0.42) 42%, transparent 84%); }
+.visor.longo { --luz: radial-gradient(110% 90% at 104% 112%, rgb(168 165 159 / 0.6), rgb(120 118 113 / 0.26) 44%, transparent 84%); }
+.abre .visor .rotulo { display: block; margin-bottom: 5px; color: #cbc7c0; }
+
+.ultima, .ideia .passo-texto {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Ideias: por dentro ---------- */
+
+#ideias { --lado: 0; } /* 0: curto prazo; 1: longo prazo. Acompanha o dedo. */
+#ideias .bar { padding: 0 11px; }
+#ideias .seletor { flex: 0 1 430px; min-width: 0; margin: 0 auto; --lado: inherit; }
+#ideias .seletor::before { transition: none; }
+
+/* O curto prazo é laranja, perto e aceso; o longo, cinza, ao longe. */
+#ideias .leitura, .escrita {
+  --luz:
+    radial-gradient(110% 34% at 10% 107%, rgb(var(--laranja) / calc(0.6 - 0.6 * var(--lado))),
+      rgb(var(--brasa) / calc(0.32 - 0.32 * var(--lado))) 44%, transparent 86%),
+    radial-gradient(110% 34% at 90% 107%, rgb(168 165 159 / calc(0.14 + 0.32 * var(--lado))),
+      rgb(120 118 113 / calc(0.06 + 0.15 * var(--lado))) 44%, transparent 86%);
+}
+
+.prazos {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.prazos::-webkit-scrollbar { display: none; }
+.leitura > .prazos.behind { opacity: 0; }
+
+.prazo {
+  position: relative;
+  flex: 0 0 100%;
+  overflow: hidden auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.prazo ul {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 7px 20px calc(var(--safe-bottom) + 28px);
+  list-style: none;
+}
+
+.ideia { background: linear-gradient(90deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.02)) 0 100% / 100% 1px no-repeat; }
+.ideia:last-child { background: none; }
+.ideia .passo-botao { display: block; min-height: 0; padding: 16px 0 15px; }
+.ideia .passo-botao::before { inset: 4px -11px; }
+.ideia .passo-texto { font-size: 17px; }
+.ideia .nota { display: block; margin-top: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ideia time { margin-right: 9px; font: 11px/19px var(--pixel); }
+
+/* A ideia aberta: o mesmo vidro, por cima da lista. */
+.leitura > .escrita {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--teclado, 0px);
+  visibility: hidden;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.leitura > .escrita.open { visibility: visible; }
+.escrita::after { content: none; }
+.escrita > * { width: 100%; max-width: 760px; margin: 0 auto; }
+.escrita .rotulo { padding: 21px 20px 0; }
+.escrita .alerta { color: rgb(var(--laranja-claro)); text-align: right; }
+
+.escrita textarea {
+  flex: 1;
+  min-height: 0;
+  padding: 9px 20px calc(var(--safe-bottom) + 28px);
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  resize: none;
+  background: none;
+  color: var(--tinta);
+  caret-color: rgb(var(--laranja));
+  font: 17.5px/1.52 var(--texto);
+  letter-spacing: -0.008em;
+  overscroll-behavior: contain;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.escrita textarea::placeholder { color: #85827d; }
+
+/* A tecla da direita: nova ideia na lista, excluir na ideia aberta. */
+.acao { display: grid; grid-template-columns: 44px; justify-items: end; }
+.acao > * { grid-area: 1 / 1; cursor: pointer; transition: opacity 200ms ease, transform 260ms var(--ease-out), visibility 0s; }
+.mais:active { transform: scale(0.94); }
+
+#ideias:not(.escrevendo) .lixo, #ideias.escrevendo .mais {
+  opacity: 0;
+  transform: scale(0.6);
+  visibility: hidden;
+  transition-delay: 0s, 0s, 200ms;
+}
 
 /* ---------- Foco, entrada e telas largas ---------- */
 
@@ -1114,19 +1253,20 @@
 .coluna > * { animation: liga 640ms var(--ease-out) backwards; }
 .coluna > :nth-child(2) { animation-delay: 70ms; }
 .coluna > :nth-child(3) { animation-delay: 140ms; }
+.coluna > :nth-child(4) { animation-delay: 210ms; }
 
 @keyframes liga { from { opacity: 0; transform: translateY(18px); } }
 
 @media (min-width: 900px) {
   .coluna {
     grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     align-items: start;
     max-width: 1000px;
     gap: 34px;
   }
 
-  #diversas { grid-area: 1 / 2 / 3; }
+  #diversas { grid-area: 1 / 2 / 4; }
 }
 
 @media (max-width: 359px) {

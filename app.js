@@ -35,6 +35,9 @@
   const CLOSE_MS = 420;
   const EMBED_ORIGIN = 'https://www.instagram.com';
   const EMBED_WAIT = 12 * 1000;        // sem resposta do Instagram nesse tempo: mostra o aviso
+  const DEVICE_RADIUS = '32px';        // cantos dos aparelhos e do leitor, iguais aos do CSS
+  const TILE_RADIUS = '25px';
+  const SHEET_RADIUS = '29px 29px 0px 0px';
   const EASE_OPEN = 'cubic-bezier(0.2, 0, 0, 1)';
   const EASE_CLOSE = 'cubic-bezier(0.3, 0, 0.1, 1)';
 
@@ -54,14 +57,11 @@
   const rotina = $('#rotina');
   const letreiro = $('.letreiro');
   const news = $('#news');
-  const newsBack = $('.news-voltar', news);
-  const newsEdge = $('.news-borda', news);
   const home = $('#home');
   const tiles = [...document.querySelectorAll('.tile')];
   const statusEl = $('#status');
   const reader = $('#reader');
   const sheet = $('.sheet', reader);
-  const bar = $('.bar', reader);
   const backBtn = $('.back', reader);
   const barIcon = $('.bar-icon', reader);
   const barName = $('#bar-name');
@@ -94,8 +94,7 @@
     outdated: false,   // o servidor ainda não conhece todas as newsletters do app
     notes: {},         // avisos do servidor sobre uma fonte específica
     push: undefined,   // notificações: undefined = ainda não sei, null = servidor antigo, objeto = pronto
-    news: false,       // a camada das newsletters está aberta
-    origin: null,      // aparelho da rotina de onde ela cresceu
+    layers: [],        // camadas abertas por cima da rotina, da de trás para a da frente
     open: null,
     busy: false,
     pendingClose: false,
@@ -250,7 +249,7 @@
   // Tela inicial
   // ---------------------------------------------------------------------------
   // Identifica o que há para ler agora. O Instagram sem destaques do servidor não avisa
-  // quando há post novo: nesse caso, o quadrado acende uma vez por dia.
+  // quando há post novo: nesse caso, a luz acende uma vez por dia.
   function currentKey(id) {
     const it = state.data.items[id];
     if (it && it.id) return it.id;
@@ -272,7 +271,7 @@
   function renderTiles() {
     for (const t of tiles) {
       const id = t.dataset.id;
-      if (id === state.open) continue; // o brilho apaga só quando você volta
+      if (id === state.open) continue; // a luz apaga só quando você volta
       const fresh = !state.api || isUnread(id);
       t.classList.toggle('read', !fresh);
       t.setAttribute('aria-label', NEWSLETTERS[id].name + (state.api && isUnread(id) ? ' — edição nova' : ''));
@@ -331,8 +330,8 @@
     statusEl.classList.toggle('alert', alert);
   }
 
-  // Toque: o quadrado afunda enquanto o dedo está nele.
-  for (const t of tiles) {
+  // Toque: o aparelho afunda enquanto o dedo está nele.
+  function sink(t) {
     let downAt = 0;
     let timer = 0;
     t.addEventListener('pointerdown', (e) => {
@@ -349,6 +348,10 @@
     t.addEventListener('pointerup', release);
     t.addEventListener('pointercancel', release);
     t.addEventListener('pointerleave', release);
+  }
+
+  for (const t of tiles) {
+    sink(t);
     t.addEventListener('click', () => openReader(t.dataset.id, t));
   }
 
@@ -384,10 +387,13 @@
     'img[data-nl-keep]{max-width:100%!important}',
     'table{max-width:100%!important}',
     'pre{white-space:pre-wrap!important}',
+    // A letra do app: escurecer.js põe em todos os textos.
+    `@font-face{font-family:Geist;src:url("${new URL('fonts/geist.woff2', location.href)}") format("woff2");font-weight:100 900}`,
+    'html{font-family:Geist,sans-serif;-webkit-font-smoothing:antialiased}',
   ].join('\n');
   const URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'background', 'poster', 'srcset']);
 
-  // Regras de "modo escuro" do e-mail são removidas: a página do leitor é branca.
+  // Regras de "modo escuro" do e-mail são removidas: quem escurece é escurecer.js, igual para todas.
   function stripDarkRules(css) {
     if (!/prefers-color-scheme/i.test(css)) return css;
     const re = /@media[^{]*prefers-color-scheme\s*:\s*dark[^{]*\{/gi;
@@ -446,7 +452,8 @@
   function buildDoc(html, msgId) {
     const doc = new DOMParser().parseFromString(html || '', 'text/html');
     doc.querySelectorAll('script, base, meta[http-equiv], meta[name="color-scheme"], ' +
-      'meta[name="supported-color-schemes"], iframe, frame, frameset, object, embed, applet')
+      'meta[name="supported-color-schemes"], source[media*="prefers-color-scheme"], ' +
+      'iframe, frame, frameset, object, embed, applet')
       .forEach((n) => n.remove());
     for (const el of doc.querySelectorAll('*')) {
       for (const { name, value } of [...el.attributes]) {
@@ -494,7 +501,7 @@
 
   // ---------------------------------------------------------------------------
   // Instagram: usa a incorporação oficial do perfil, que mostra os posts mais
-  // recentes sem login. Só é carregada quando você abre o quadrado.
+  // recentes sem login. Só é carregada quando você toca nela.
   // ---------------------------------------------------------------------------
   function addInstagram(p) {
     const { name, instagram } = NEWSLETTERS[p.id];
@@ -607,6 +614,8 @@
       const ok = doc && doc.documentElement &&
         doc.documentElement.getAttribute('data-nl') === msgId && doc.readyState !== 'loading';
       if (ok) {
+        try { self.escurecer(doc); } catch { /* fica com as cores que veio */ }
+        respirar(doc);
         doc.addEventListener('load', () => fit(p), true); // cada imagem que termina de carregar
         fit(p);
         p.ready = true;
@@ -617,6 +626,16 @@
       if (performance.now() - started < 20000) setTimeout(tick, 30);
     };
     setTimeout(tick, 0);
+  }
+
+  // Texto colado na borda ganha margem, para o canto redondo do vidro não cortar a letra.
+  function respirar(doc) {
+    const colado = [...doc.body.querySelectorAll('*'), doc.body].some((n) => {
+      if (![...n.childNodes].some((f) => f.nodeType === 3 && f.data.trim())) return false;
+      const r = n.getBoundingClientRect();
+      return r.width > 40 && r.height > 9 && r.left + parseFloat(doc.defaultView.getComputedStyle(n).paddingLeft) < 9;
+    });
+    if (colado) doc.body.style.setProperty('padding', '18px 16px', 'important');
   }
 
   // Ajusta o e-mail à largura da tela e o iframe à altura do conteúdo.
@@ -654,7 +673,7 @@
     const it = state.data.items[id];
     barIcon.src = n.icon;
     barName.textContent = n.name;
-    barDate.textContent = it && it.date ? `· ${whenSent(it.date)}` : '';
+    barDate.textContent = it ? whenSent(it.date) : '';
     barSubject.textContent = it ? it.subject : '';
   }
 
@@ -730,14 +749,15 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Animações: o quadrado branco cresce e vira a página da newsletter.
+  // Animações: o aparelho tocado cresce até virar a tela, e a tela volta para ele.
   // ---------------------------------------------------------------------------
+  // Onde o elemento fica na tela, sem contar as animações em andamento.
   function layoutRect(el) {
-    let x = 0;
-    let y = 0;
-    for (let n = el; n; n = n.offsetParent) {
-      x += n.offsetLeft;
-      y += n.offsetTop;
+    let x = el.offsetLeft;
+    let y = el.offsetTop;
+    for (let n = el.offsetParent; n; n = n.offsetParent) {
+      x += n.offsetLeft - n.scrollLeft;
+      y += n.offsetTop - n.scrollTop;
     }
     const w = el.offsetWidth;
     const h = el.offsetHeight;
@@ -746,12 +766,26 @@
 
   function insetFor(r, box, radius) {
     return `inset(${r.top - box.top}px ${box.right - r.right}px ${box.bottom - r.bottom}px ` +
-      `${r.left - box.left}px round ${radius}px)`;
+      `${r.left - box.left}px round ${radius})`;
+  }
+
+  const wholeInset = (radius) => `inset(0px 0px 0px 0px round ${radius})`;
+
+  // A tela surge por cima do aparelho aos poucos, em vez de trocar de uma vez.
+  function grow(node, from, to, duration) {
+    return node.animate([{ clipPath: from, opacity: 0 }, { opacity: 1, offset: 0.24 }, { clipPath: to, opacity: 1 }],
+      { duration, easing: EASE_OPEN });
+  }
+
+  function shrink(node, from, to, duration) {
+    return node.animate([{ clipPath: from, opacity: 1 }, { opacity: 1, offset: 0.88 }, { clipPath: to, opacity: 0 }],
+      { duration, easing: EASE_CLOSE, fill: 'forwards' });
   }
 
   function makeFlyer(tile, opening, duration, easing) {
     const img = tile.querySelector('img');
-    const a = layoutRect(img);
+    const box = layoutRect(img);
+    const side = Math.min(box.width, box.height); // a figura é quadrada, no meio do vidro
     const b = barIcon.getBoundingClientRect();
     if (!b.width) return null;
     const f = img.cloneNode(false);
@@ -759,13 +793,18 @@
     f.removeAttribute('style');
     Object.assign(f.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
     document.body.append(f);
+    const atTile = {
+      transform: `translate(${box.left + (box.width - side) / 2 - b.left}px, ${box.top + (box.height - side) / 2 - b.top}px) ` +
+        `scale(${side / b.width})`,
+      filter: getComputedStyle(img).filter,
+    };
+    const atBar = { transform: 'none', filter: getComputedStyle(barIcon).filter };
     barIcon.style.visibility = 'hidden';
-    const atTile = `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`;
-    const frames = opening ? [{ transform: atTile }, { transform: 'none' }] : [{ transform: 'none' }, { transform: atTile }];
-    const anim = f.animate(frames, { duration, easing, fill: 'both' });
+    img.style.visibility = 'hidden';
+    const anim = f.animate(opening ? [atTile, atBar] : [atBar, atTile], { duration, easing, fill: 'both' });
     return {
       finished: anim.finished.catch(() => {}),
-      done() { f.remove(); barIcon.style.visibility = ''; },
+      done() { f.remove(); barIcon.style.visibility = ''; img.style.visibility = ''; },
     };
   }
 
@@ -773,30 +812,33 @@
     return tiles.find((t) => t.dataset.id === id);
   }
 
+  // Cada tela aberta entra no histórico, para o voltar do celular fechar só ela.
+  function pushEntry() {
+    try { history.pushState({ nl: 'tela' }, ''); } catch { /* ok */ }
+  }
+
   async function openReader(id, tile) {
     if (state.busy || state.open) return;
     state.busy = true;
     state.open = id;
     state.pendingClose = false;
-    try { history.pushState({ nl: id }, ''); } catch { /* ok */ }
+    pushEntry();
 
     const waiting = !NEWSLETTERS[id].instagram && !!state.api && !!state.refreshing && Date.now() - state.lastSync > STALE_AFTER;
     fillBar(id);
     scroller.scrollTop = 0;
-    bar.classList.remove('scrolled');
     showContent(id, waiting);
 
     const dur = ms(OPEN_MS);
     reader.classList.add('open', 'entering');
     reader.setAttribute('aria-hidden', 'false');
     const box = sheet.getBoundingClientRect();
-    const from = insetFor(layoutRect(tile), box, tile.offsetWidth * 0.09);
-    const to = 'inset(0px 0px 0px 0px round 0px)';
+    const from = insetFor(layoutRect(tile), box, TILE_RADIUS);
     home.classList.add('behind');
     const fly = makeFlyer(tile, true, dur, EASE_OPEN);
-    const grow = sheet.animate([{ clipPath: from }, { clipPath: to }], { duration: dur, easing: EASE_OPEN });
+    const growing = grow(sheet, from, wholeInset(SHEET_RADIUS), dur);
     setTimeout(() => reader.classList.remove('entering'), dur * 0.42);
-    await Promise.all([grow.finished.catch(() => {}), fly && fly.finished]);
+    await Promise.all([growing.finished.catch(() => {}), fly && fly.finished]);
     if (fly) fly.done();
     focusIfKeyboard(backBtn);
     state.busy = false;
@@ -823,6 +865,7 @@
     const id = state.open;
     const tile = tileFor(id);
     state.busy = true;
+    state.pendingClose = false;
     if (kind !== 'pop' && history.state && history.state.nl) {
       state.ignorePop = true;
       history.back();
@@ -832,14 +875,13 @@
       const dur = ms(CLOSE_MS);
       reader.classList.add('leaving');
       const box = sheet.getBoundingClientRect();
-      const to = insetFor(layoutRect(tile), box, tile.offsetWidth * 0.09);
+      const to = insetFor(layoutRect(tile), box, TILE_RADIUS);
       const fly = makeFlyer(tile, false, dur, EASE_CLOSE);
       home.classList.remove('behind');
-      const shrink = sheet.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: to }],
-        { duration: dur, easing: EASE_CLOSE, fill: 'forwards' });
-      await Promise.all([shrink.finished.catch(() => {}), fly && fly.finished]);
+      const shrinking = shrink(sheet, wholeInset(SHEET_RADIUS), to, dur);
+      await Promise.all([shrinking.finished.catch(() => {}), fly && fly.finished]);
       if (fly) fly.done();
-      shrink.cancel();
+      shrinking.cancel();
     }
 
     reader.classList.remove('open', 'entering', 'leaving');
@@ -851,87 +893,103 @@
     state.busy = false;
     renderTiles();
     focusIfKeyboard(tile);
+    closeNext();
   }
 
   backBtn.addEventListener('click', () => closeReader('button'));
 
   // ---------------------------------------------------------------------------
-  // As newsletters ficam numa camada por cima da rotina: o aparelho "Newsletters"
-  // cresce até ocupar a tela, e a camada volta para ele ao fechar.
+  // Camadas: as newsletters e as ideias abrem por cima da rotina, e cada ideia por cima
+  // da lista. A camada cresce do que foi tocado e volta para ele ao fechar.
   // ---------------------------------------------------------------------------
-  function originInset() {
-    const r = layoutRect(state.origin);
-    const y = rotina.scrollTop;
-    return insetFor({ ...r, top: r.top - y, bottom: r.bottom - y }, news.getBoundingClientRect(), 32);
-  }
+  // behind: o que fica atrás dela; o primeiro também para de responder.
+  // onClose: roda antes de fechar e pode devolver outro lugar para onde ela volta.
+  function layer({ node, body = node, behind, from, to = '0px', grip, focus, onClose }) {
+    let origin = null;
+    const isOpen = () => state.layers.includes(me);
+    const cover = (on) => { for (const n of behind) n.classList.toggle('behind', on); };
+    const atOrigin = () => insetFor(layoutRect(origin), body.getBoundingClientRect(), from);
 
-  function setRoutineBehind(behind) {
-    rotina.classList.toggle('behind', behind);
-    letreiro.classList.toggle('behind', behind);
-  }
+    // Responde true quando ela ficou aberta.
+    async function open(tapped) {
+      if (state.busy || isOpen()) return false;
+      state.busy = true;
+      state.pendingClose = false;
+      state.layers.push(me);
+      origin = tapped;
+      pushEntry();
 
-  async function openNews(origin) {
-    if (state.busy || state.news) return;
-    state.busy = true;
-    state.news = true;
-    state.origin = origin;
-    state.pendingClose = false;
-    try { history.pushState({ nl: 'news' }, ''); } catch { /* ok */ }
-
-    const dur = ms(OPEN_MS);
-    const from = originInset();
-    news.classList.add('open', 'entering');
-    news.setAttribute('aria-hidden', 'false');
-    rotina.inert = true;
-    setRoutineBehind(true);
-    const grow = news.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }],
-      { duration: dur, easing: EASE_OPEN });
-    setTimeout(() => news.classList.remove('entering'), dur * 0.42);
-    await grow.finished.catch(() => {});
-    focusIfKeyboard(newsBack);
-    state.busy = false;
-
-    if (state.pendingClose) closeNews('pop');
-    else if (!state.api && !lsGet(KEY_INTRO)) openSetup();
-  }
-
-  async function closeNews(kind) {
-    if (!state.news) return;
-    if (state.busy) {
-      if (kind === 'pop') state.pendingClose = true;
-      return;
-    }
-    state.busy = true;
-    if (kind !== 'pop' && history.state && history.state.nl) {
-      state.ignorePop = true;
-      history.back();
+      const dur = ms(OPEN_MS);
+      const start = atOrigin();
+      node.classList.add('open', 'entering');
+      node.setAttribute('aria-hidden', 'false');
+      behind[0].inert = true;
+      cover(true);
+      const growing = grow(body, start, wholeInset(to), dur);
+      setTimeout(() => node.classList.remove('entering'), dur * 0.42);
+      await growing.finished.catch(() => {});
+      focusIfKeyboard(focus);
+      state.busy = false;
+      const undone = state.pendingClose;
+      if (undone) close('pop');
+      return !undone;
     }
 
-    if (kind !== 'swipe') {
-      news.classList.add('leaving');
-      setRoutineBehind(false);
-      const shrink = news.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: originInset() }],
-        { duration: ms(CLOSE_MS), easing: EASE_CLOSE, fill: 'forwards' });
-      await shrink.finished.catch(() => {});
-      news.classList.remove('open');
-      shrink.cancel();
+    async function close(kind) {
+      if (!isOpen()) return;
+      if (state.busy) {
+        if (kind === 'pop') state.pendingClose = true;
+        return;
+      }
+      state.busy = true;
+      state.pendingClose = false;
+      if (kind !== 'pop' && history.state && history.state.nl) {
+        state.ignorePop = true;
+        history.back();
+      }
+
+      origin = (onClose && onClose()) || origin;
+      if (kind !== 'swipe') {
+        node.classList.add('leaving');
+        cover(false);
+        const shrinking = shrink(body, wholeInset(to), atOrigin(), ms(CLOSE_MS));
+        await shrinking.finished.catch(() => {});
+        node.classList.remove('open');
+        shrinking.cancel();
+      }
+
+      node.classList.remove('open', 'entering', 'leaving');
+      node.setAttribute('aria-hidden', 'true');
+      body.style.transform = '';
+      body.style.boxShadow = '';
+      behind[0].inert = false;
+      state.layers.pop();
+      state.busy = false;
+      focusIfKeyboard(origin);
+      closeNext();
     }
 
-    news.classList.remove('open', 'entering', 'leaving');
-    news.setAttribute('aria-hidden', 'true');
-    news.style.transform = '';
-    news.style.boxShadow = '';
-    rotina.inert = false;
-    state.news = false;
-    state.busy = false;
-    focusIfKeyboard(state.origin);
+    const me = { open, close, isOpen };
+    swipeBack({
+      grip,
+      front: body,
+      behind: behind[0],
+      dim: 0,
+      enabled: () => topLayer() === me && !state.open,
+      uncover: () => cover(false),
+      close,
+    });
+    return me;
   }
 
-  newsBack.addEventListener('click', () => closeNews('button'));
+  const topLayer = () => state.layers[state.layers.length - 1];
 
-  scroller.addEventListener('scroll', () => {
-    bar.classList.toggle('scrolled', scroller.scrollTop > 4);
-  }, { passive: true });
+  // Voltaram duas vezes seguidas: a segunda vale para a tela de baixo.
+  function closeNext() {
+    if (state.pendingClose && topLayer()) topLayer().close('pop');
+  }
+
+  const overRoutine = { behind: [rotina, letreiro], from: DEVICE_RADIUS };
 
   addEventListener('popstate', () => {
     if (state.ignorePop) {
@@ -942,9 +1000,9 @@
       closeReader('pop');
     } else if (setup.classList.contains('open')) {
       closeSetup();
-      if (state.news) history.pushState({ nl: 'news' }, ''); // só o cartão fechou: a camada continua aberta
-    } else if (state.news) {
-      closeNews('pop');
+      if (topLayer()) pushEntry(); // só o cartão fechou: a camada continua aberta
+    } else if (topLayer()) {
+      topLayer().close('pop');
     }
   });
 
@@ -952,7 +1010,7 @@
     if (e.key !== 'Escape') return;
     if (setup.classList.contains('open')) closeSetup();
     else if (state.open) closeReader('button');
-    else if (state.news) closeNews('button');
+    else if (topLayer()) topLayer().close('button');
   });
 
   // Arrastar da borda esquerda para a direita volta para a tela de trás.
@@ -1018,15 +1076,13 @@
     uncover: () => home.classList.remove('behind'),
     close: closeReader,
   });
-  swipeBack({
-    grip: newsEdge,
-    front: news,
-    behind: rotina,
-    dim: 0.35,
-    enabled: () => state.news && !state.open,
-    uncover: () => setRoutineBehind(false),
-    close: closeNews,
-  });
+
+  const newsLayer = layer({ ...overRoutine, node: news, grip: $('.news-borda', news), focus: $('.news-voltar', news) });
+  $('.news-voltar', news).addEventListener('click', () => newsLayer.close('button'));
+
+  async function openNews(origin) {
+    if (await newsLayer.open(origin) && !state.api && !lsGet(KEY_INTRO)) openSetup();
+  }
 
   // ---------------------------------------------------------------------------
   // Configuração (colar o endereço do Apps Script)
@@ -1103,7 +1159,7 @@
           ? `${whenSent(it.date) || 'recebida'} · ${it.subject || 'sem assunto'}`
           : NEWSLETTERS[id].instagram ? `posts de @${NEWSLETTERS[id].instagram}, ao vivo` : 'aguardando a primeira edição';
         list.append(el('li', {}, [
-          el('img', { src: NEWSLETTERS[id].icon, alt: '' }),
+          el('span', { className: 'tela' }, el('img', { src: NEWSLETTERS[id].icon, alt: '' })),
           el('div', {}, [el('b', { textContent: NEWSLETTERS[id].name }), el('span', { textContent: info })]),
         ]));
       }
@@ -1271,19 +1327,23 @@
     setTimeout(syncPages, 1200); // depois da entrada da rotina, para não disputar com a animação
   }
 
-  // O que a tela da rotina, o editor e os avisos usam daqui.
+  // O que a tela da rotina, o editor, os avisos e as ideias usam daqui.
   self.APP = {
+    afundar: sink,
     arrastarParaFechar: dragToClose,
     focar: focusIfKeyboard,
+    quando: whenSent,
+    camada: layer,
+    sobreARotina: { ...overRoutine, to: SHEET_RADIUS },
+    coberta: () => state.layers.length > 0,
+    async fecharTudo() {
+      closeSetup();
+      await closeReader('button');
+      for (const l of [...state.layers].reverse()) await l.close('button');
+    },
     newsletters: {
       lista: () => ORDER.map((id) => ({ nome: NEWSLETTERS[id].name, icone: NEWSLETTERS[id].icon, nova: isUnread(id) })),
-      aberta: () => state.news,
       abrir: openNews,
-      async fechar() {
-        closeSetup();
-        await closeReader('button');
-        await closeNews('button');
-      },
     },
     servidor: {
       conectado: () => !!state.api,
