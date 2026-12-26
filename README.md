@@ -1,18 +1,36 @@
 # Rotina
 
-O app da sua rotina, com as newsletters por dentro. Ele avisa a hora dos suplementos mesmo fechado.
+O app da sua rotina, com as newsletters e as suas ideias por dentro. Ele avisa os horários que você escolher,
+mesmo fechado.
 
 | Parte da tela | O que tem |
 |---|---|
 | **Letreiro** | O lembrete que passa no topo |
-| **Horários e situações de rotina diversas** | Pós-treino e momentos livres, com a prioridade 01 em destaque |
-| **Parte da noite** | Da janta à hora de dormir. O ponteiro mostra a hora de agora, e o próximo horário fica aceso |
-| **Avisos** | A chave que liga as notificações: **20:30 Shake** e **21:30 Tomar melatonina** |
+| **Momentos do dia** | A manhã e a noite, do despertador à hora de dormir. O ponteiro mostra a hora de agora, e arrastando ele você passeia pelo dia |
+| **Avisos** | A chave que liga as notificações e a lista do que toca, no fim dos momentos do dia |
 | **Newsletters** | Abre o app de newsletters. Cada LED aceso é uma edição nova |
+| **Horários e situações de rotina diversas** | Pós-treino e momentos livres, com a prioridade 01 em destaque |
+| **Ideias** | Um bloco de notas com duas divisões: curto prazo e longo prazo |
 
-Para mudar um texto ou um horário, edite [`minha-rotina.js`](minha-rotina.js) aqui no GitHub: tudo o que aparece
-na rotina está nesse arquivo. Depois, abra o app, feche e abra de novo: ele já vem com a mudança e reprograma os
-avisos sozinho.
+## Mudar a rotina
+
+Pelo próprio app:
+
+- **Toque num momento** para mudar a hora, o que fazer, a observação e o ícone, ou para excluir.
+- **Adicionar momento**, no fim da manhã e da noite, cria um novo. Ele entra na tabela e no mostrador.
+- **Avisar nesse horário**, dentro de cada momento com hora certa, faz a notificação tocar. Para um lembrete que
+  não é um momento do dia, use **Adicionar aviso**. A chave **Avisos** precisa estar ligada.
+
+O letreiro e as situações diversas ficam em [`minha-rotina.js`](minha-rotina.js): edite aqui no GitHub e depois
+abra o app, feche e abra de novo. A manhã e a noite também estão nesse arquivo, mas ele só vale para elas até a
+primeira mudança feita pelo app.
+
+## Ideias
+
+Toque em **Curto prazo** ou **Longo prazo** e depois no **+**. A primeira linha vira o título, e tudo é salvo
+enquanto você escreve. Com a ideia aberta, o seletor do topo muda ela de prazo e a lixeira exclui (são dois toques).
+
+> As ideias e as mudanças na rotina ficam **só neste celular**. Se você remover o app, elas somem.
 
 ## Newsletters
 
@@ -27,7 +45,7 @@ As que chegam no seu Gmail e as novidades do Futebol Interativo no Instagram. Ca
 
 ### Assinar as newsletters brasileiras (grátis)
 
-O app só mostra o que chega no seu Gmail, então assine cada uma com ele (ou toque no quadrado vazio, que
+O app só mostra o que chega no seu Gmail, então assine cada uma com ele (ou toque na newsletter vazia, que
 tem um botão para isso):
 
 | Newsletter | Quando chega | Onde assinar |
@@ -39,12 +57,13 @@ tem um botão para isso):
 
 ## Como usar
 
-Toque em **Newsletters**, depois num quadrado, e a edição mais recente abre na hora. Tudo se atualiza
+Toque em **Newsletters**, depois numa delas, e a edição mais recente abre na hora. Tudo se atualiza
 sozinho: cada vez que você abre o app (ou volta para ele), ele busca as edições novas no seu Gmail.
 
-- **Brilho laranja forte** embaixo do quadrado = edição nova que você ainda não leu.
-- Depois de ler, o brilho fica discreto até chegar a próxima edição.
-- No **Futebol Interativo**, os posts vêm ao vivo do Instagram e o brilho acende uma vez por dia. Com os
+- **Luz laranja acesa** = edição nova que você ainda não leu.
+- Depois de ler, ela fica apagada até chegar a próxima edição.
+- As cores de cada e-mail são adaptadas ao fundo preto do app. Fotos e textos continuam os mesmos.
+- No **Futebol Interativo**, os posts vêm ao vivo do Instagram e a luz acende uma vez por dia. Com os
   [destaques](#destaques-do-futebol-interativo-opcional) ligados, acende só quando há post importante.
 - Para voltar: seta no topo ou arraste da borda esquerda para a direita.
 - O texto pequeno no rodapé ("Atualizado às…") mostra o status. Toque nele para ver detalhes ou "Atualizar agora".
@@ -54,7 +73,7 @@ sozinho: cada vez que você abre o app (ou volta para ele), ele busca as ediçõ
 1. **O app** (esta pasta) fica hospedado de graça no GitHub Pages e você instala no celular como um app.
 2. **Um servidor seu no Google** (Google Apps Script, grátis) procura no seu Gmail a edição mais recente
    de cada newsletter. No Gmail, ele tem **permissão só de leitura**: não envia, não apaga e não altera nada.
-3. **Na hora de cada suplemento**, esse mesmo servidor acorda sozinho e manda a notificação para o celular.
+3. **Na hora de cada aviso**, esse mesmo servidor acorda sozinho e manda a notificação para o celular.
 4. O app guarda as edições no próprio celular, então abre na hora (e funciona até sem internet).
 
 A instalação é feita **uma vez só** e leva uns 10 minutos.
@@ -127,11 +146,12 @@ os avisos ficam de fora.
 O endereço `/exec` continua o mesmo. Faça o item 4 antes do 5: sem autorizar, a versão nova não responde.
 
 > **Nome e ícone novos**: o celular só troca o "N" pelo ícone da rotina se você remover o app e adicionar de novo.
-> Isso apaga o que estava salvo nele, então tenha o endereço `/exec` à mão para conectar outra vez.
+> Isso apaga o que estava salvo nele (as ideias e as mudanças na rotina também), e você vai precisar do endereço
+> `/exec` para conectar outra vez.
 
 ## Destaques do Futebol Interativo (opcional)
 
-Sem configurar nada, o quadrado do futebol já mostra os últimos posts do perfil. O perfil publica várias vezes
+Sem configurar nada, o Futebol Interativo já mostra os últimos posts do perfil. O perfil publica várias vezes
 por dia e boa parte é divulgação de cursos. Com os destaques ligados, o servidor lê os posts dos últimos 7
 dias, tira a propaganda e separa o que importa em **Neurociência e performance** e **Mercado do futebol**.
 
@@ -163,12 +183,12 @@ um post bom fica de fora: todos continuam logo abaixo, em "Últimos posts".
 - Ele só procura **as newsletters da tabela**: as buscas ficam fixas no código, ninguém consegue pedir outros e-mails.
 - O endereço `/exec` funciona como uma senha: quem tiver o endereço consegue ler essas newsletters.
   Não compartilhe.
-- O quadrado do Futebol Interativo carrega a página do Instagram dentro do app, direto da Meta, e só quando você
+- O Futebol Interativo carrega a página do Instagram dentro do app, direto da Meta, e só quando você
   o abre. O servidor só acessa a Meta se você ligar os destaques, e as chaves ficam guardadas na sua conta Google.
 - Os avisos passam pelo serviço de notificações da Apple (ou do Google), como os de qualquer app. Eles vão cifrados
   e levam só o horário; o texto já está no celular. As chaves são criadas e guardadas na sua conta Google.
-- As edições ficam salvas **só no seu celular**. Este repositório não contém nenhum e-mail seu, mas é público:
-  quem abrir o site vê os textos da rotina que estão em `minha-rotina.js`.
+- As edições, as ideias e as mudanças na rotina ficam salvas **só no seu celular**. Este repositório não contém
+  nenhum e-mail seu, mas é público: quem abrir o site vê os textos da rotina que estão em `minha-rotina.js`.
 - Para desligar tudo: em https://myaccount.google.com/permissions, remova o acesso do projeto
   (ou, no Apps Script, **Implantar** → **Gerenciar implantações** → arquivar). Só os avisos: desligue a chave no app.
 
@@ -191,7 +211,7 @@ O endereço `/exec` continua o mesmo.
 - **"A Gmail API não está ativada"**: no editor do Apps Script, clique em **Serviços (+)** →
   **Gmail API** → **Adicionar**. Depois crie uma nova versão da implantação (veja "Ajustes").
 - **Uma newsletter não aparece**: confira se a inscrição foi confirmada (clique no link do e-mail de
-  confirmação). O quadrado mostra "Nenhuma edição ainda" até a primeira edição chegar.
+  confirmação). O app mostra "Nenhuma edição ainda" até a primeira edição chegar.
 - **Chegou no Gmail, mas não no app**: a newsletter mudou de remetente. Veja o endereço no e-mail e troque a
   busca dela em `NEWSLETTERS` (veja "Ajustes").
 - **"O Instagram não respondeu agora"**: o Instagram às vezes bloqueia a exibição por alguns minutos. Use o botão
@@ -201,11 +221,15 @@ O endereço `/exec` continua o mesmo.
 
 | Arquivo | Para quê |
 |---|---|
-| `minha-rotina.js` | Os textos e horários da rotina: é aqui que você mexe |
-| `rotina.js`, `rotina.css` | A tela da rotina: letreiro, aparelhos, mostrador e LEDs |
-| `avisos.js` | A chave que liga as notificações |
+| `minha-rotina.js` | Os textos e horários com que a rotina começa |
+| `rotina.js`, `rotina.css` | A tela da rotina: letreiro e aparelhos |
+| `momentos.js`, `mostrador.js`, `editor.js` | Os momentos do dia: o que está guardado, o ponteiro com a tabela e a folha de mudar |
+| `avisos.js` | A chave que liga as notificações e a lista de avisos |
+| `ideias.js` | As ideias de curto e longo prazo |
+| `desenhos.js` | Os ícones e números de LED |
 | `index.html`, `app.css`, `app.js` | A página e o app de newsletters: grade, animação e leitor |
+| `escurecer.js` | Adapta as cores dos e-mails ao fundo preto |
 | `sw.js`, `manifest.webmanifest` | Instalação na tela inicial, uso offline e o texto das notificações |
 | `fonts/` | As letras Departure Mono e Geist, com as licenças (SIL Open Font License) |
-| `icons/`, `tiles/` | Ícone do app e figuras dos quadrados |
+| `icons/`, `tiles/` | Ícone do app e figuras das newsletters |
 | `apps-script/` | O servidor (Google Apps Script) |

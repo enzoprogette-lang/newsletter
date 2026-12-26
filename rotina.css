@@ -1005,7 +1005,7 @@
   transition: transform 130ms var(--ease-out);
 }
 
-.tecla.cinza:active { transform: scale(0.94); }
+button.tecla:active { transform: scale(0.94); }
 .fecha { width: 40px; height: 40px; }
 
 .canais {
@@ -1151,7 +1151,8 @@
   position: absolute;
   inset: 0;
   display: flex;
-  overflow: auto hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   scroll-snap-type: x mandatory;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -1163,7 +1164,8 @@
 .prazo {
   position: relative;
   flex: 0 0 100%;
-  overflow: hidden auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
   scroll-snap-align: start;
@@ -1179,7 +1181,7 @@
 
 .ideia { background: linear-gradient(90deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.02)) 0 100% / 100% 1px no-repeat; }
 .ideia:last-child { background: none; }
-.ideia .passo-botao { display: block; min-height: 0; padding: 16px 0 15px; }
+.ideia .passo-botao { display: block; min-height: 0; padding: 16px 0 15px; scroll-margin: 20px 0 calc(var(--safe-bottom) + 20px); }
 .ideia .passo-botao::before { inset: 4px -11px; }
 .ideia .passo-texto { font-size: 17px; }
 .ideia .nota { display: block; margin-top: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1227,7 +1229,6 @@
 /* A tecla da direita: nova ideia na lista, excluir na ideia aberta. */
 .acao { display: grid; grid-template-columns: 44px; justify-items: end; }
 .acao > * { grid-area: 1 / 1; cursor: pointer; transition: opacity 200ms ease, transform 260ms var(--ease-out), visibility 0s; }
-.mais:active { transform: scale(0.94); }
 
 #ideias:not(.escrevendo) .lixo, #ideias.escrevendo .mais {
   opacity: 0;

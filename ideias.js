@@ -52,7 +52,10 @@ self.Ideias = (() => {
 
   const salvarLogo = () => { if (espera) salvar(); };
   addEventListener('pagehide', salvarLogo);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) salvarLogo(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) salvarLogo();
+    else listar();       // o que era de hoje pode ter virado de ontem
+  });
 
   // Para o aparelho da tela principal: quantas há em cada prazo e qual foi a última.
   const resumo = () => PRAZOS.map((p) => {
@@ -95,7 +98,7 @@ self.Ideias = (() => {
     const left = n * prazos.clientWidth;
     seletor.querySelectorAll('input')[n].checked = true;
     indo = Math.abs(prazos.scrollLeft - left) > 1 ? n : null;
-    prazos.scrollTo({ left, behavior: suave && !semMovimento.matches ? 'smooth' : 'instant' });
+    prazos.scrollTo({ left, behavior: suave && !semMovimento.matches ? 'smooth' : 'auto' });
   }
 
   prazos.addEventListener('scroll', () => {
@@ -152,7 +155,9 @@ self.Ideias = (() => {
     tela.classList.remove('escrevendo');
     salvar();
     irPara(prazo, false);
-    return prazos.querySelector(`[data-id="${id}"]`) || mais;
+    const linha = prazos.querySelector(`[data-id="${id}"]`);
+    if (linha) linha.scrollIntoView({ block: 'nearest' }); // o que mudou vai para o começo da lista
+    return linha || mais;
   }
 
   voltar.addEventListener('click', () => (aberta ? folha : lugar).close('button'));
