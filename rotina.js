@@ -3,94 +3,9 @@
 // Tela principal: monta os aparelhos da rotina com os textos de minha-rotina.js.
 (() => {
   const R = self.ROTINA;
-  const APP = self.APP;
-  const SVG = 'http://www.w3.org/2000/svg';
+  const { APP, Momentos, Editor } = self;
+  const { ICONES, SINAIS, el, svg, matriz, numero } = self.Desenhos;
   const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
-
-  // ---------------------------------------------------------------------------
-  // Desenhos em pontos de LED (X = ponto aceso)
-  // ---------------------------------------------------------------------------
-  const ICONES = {
-    gota: ['.....X.....', '.....X.....', '....XXX....', '....XXX....', '...XXXXX...', '..XXXXXXX..', '..XXXXXXX..', '..X.XXXXX..', '..XX.XXXX..', '...XXXXX...', '....XXX....'],
-    controle: ['...........', '...........', '..XXXXXXX..', '.XXXXXXXXX.', 'XX.XXXXX.XX', 'X...XXX.X.X', 'XX.XXXXX.XX', 'XXXXXXXXXXX', 'XXXX...XXXX', '.XX.....XX.', '...........'],
-    livro: ['...........', '.XXX...XXX.', 'X...X.X...X', 'X....X....X', 'X.XX.X.XX.X', 'X....X....X', 'X.XX.X.XX.X', 'X....X....X', 'XXXX.X.XXXX', '....XXX....', '...........'],
-    picareta: ['...XXXXX...', '..XXXXXXX..', '.......XXX.', '......XXXX.', '.....XX.XXX', '....XX...XX', '...XX....XX', '..XX.....XX', '.XX......X.', 'XX.........', 'X..........'],
-    chip: ['...X.X.X...', '...X.X.X...', '..XXXXXXX..', 'XXX.....XXX', '..X.XXX.X..', 'XXX.XXX.XXX', '..X.XXX.X..', 'XXX.....XXX', '..XXXXXXX..', '...X.X.X...', '...X.X.X...'],
-    estrutura: ['....XXX....', '....X.X....', '....XXX....', '.....X.....', '.....X.....', '.XXXXXXXXX.', '.X...X...X.', '.X...X...X.', 'XXX.XXX.XXX', 'X.X.X.X.X.X', 'XXX.XXX.XXX'],
-    dolar: ['.....X.....', '.....X.....', '...XXXXX...', '..X..X..X..', '..X..X.....', '...XXXXX...', '.....X..X..', '..X..X..X..', '...XXXXX...', '.....X.....', '.....X.....'],
-    casa: ['.....X.....', '....X.X....', '...X...X...', '..X.....X..', '.X.......X.', 'XX.......XX', '.X..XXX..X.', '.X..X.X..X.', '.X..X.X..X.', '.X..X.X..X.', '.XXXXXXXXX.'],
-    halter: ['...........', '...........', '.XX.....XX.', '.XX.....XX.', 'XXX.....XXX', 'XXXXXXXXXXX', 'XXX.....XXX', '.XX.....XX.', '.XX.....XX.', '...........', '...........'],
-    relogio: ['...XXXXX...', '...XXXXX...', '..XXXXXXX..', '.X.......X.', '.X...X...X.', '.X...X...XX', '.X...XXX.XX', '.X.......X.', '..XXXXXXX..', '...XXXXX...', '...XXXXX...'],
-    talher: ['X.X.X...XX.', 'X.X.X..XXX.', 'X.X.X..XXX.', 'X.X.X..XXX.', '.XXX...XXX.', '..X....XXX.', '..X.....XX.', '..X.....XX.', '..X.....XX.', '..X.....XX.', '..X.....XX.'],
-    filme: ['...........', 'XXXXXXXXXXX', 'X.........X', 'X...X.....X', 'X...XXX...X', 'X...XXXX..X', 'X...XXX...X', 'X...X.....X', 'X.........X', 'XXXXXXXXXXX', '...........'],
-    copo: ['....XXX....', '....XXX....', '..XXXXXXX..', '..X.....X..', '..X.....X..', '..XXXXXXX..', '..XXXXXXX..', '..XXXXXXX..', '...XXXXX...', '...XXXXX...', '...XXXXX...'],
-    capsula: ['.......XXX.', '......X...X', '.....X....X', '....XX....X', '...XXXX..X.', '..XXXXXXX..', '.XXXXXXX...', 'XXXXXXX....', 'XXXXXX.....', 'XXXXX......', '.XXX.......'],
-    lua: ['....XXX....', '..XXX......', '.XXX.......', '.XXX.......', 'XXX........', 'XXX........', 'XXXX.....X.', '.XXXX..XXX.', '.XXXXXXXXX.', '..XXXXXXX..', '....XXX....'],
-  };
-
-  const DIGITOS = {
-    0: ['.XXXX.', 'X....X', 'X....X', 'X....X', 'X....X', 'X....X', 'X....X', 'X....X', '.XXXX.'],
-    1: ['...X..', '..XX..', '.X.X..', '...X..', '...X..', '...X..', '...X..', '...X..', '.XXXXX'],
-    2: ['.XXXX.', 'X....X', '.....X', '.....X', '...XX.', '..X...', '.X....', 'X.....', 'XXXXXX'],
-    3: ['.XXXX.', 'X....X', '.....X', '.....X', '..XXX.', '.....X', '.....X', 'X....X', '.XXXX.'],
-    4: ['....X.', '...XX.', '..X.X.', '.X..X.', 'X...X.', 'X...X.', 'XXXXXX', '....X.', '....X.'],
-    5: ['XXXXXX', 'X.....', 'X.....', 'XXXXX.', '.....X', '.....X', '.....X', 'X....X', '.XXXX.'],
-    6: ['.XXXX.', 'X....X', 'X.....', 'X.....', 'XXXXX.', 'X....X', 'X....X', 'X....X', '.XXXX.'],
-    7: ['XXXXXX', '.....X', '.....X', '....X.', '....X.', '...X..', '...X..', '..X...', '..X...'],
-    8: ['.XXXX.', 'X....X', 'X....X', 'X....X', '.XXXX.', 'X....X', 'X....X', 'X....X', '.XXXX.'],
-    9: ['.XXXX.', 'X....X', 'X....X', 'X....X', '.XXXXX', '.....X', '.....X', 'X....X', '.XXXX.'],
-    ':': ['.', '.', 'X', '.', '.', '.', 'X', '.', '.'],
-  };
-
-  function el(tag, props, ...filhos) {
-    const n = document.createElement(tag);
-    for (const [k, v] of Object.entries(props || {})) if (v != null && v !== false) n.setAttribute(k, v);
-    n.append(...filhos.filter((f) => f != null && f !== false));
-    return n;
-  }
-
-  function svg(tag, props, ...filhos) {
-    const n = document.createElementNS(SVG, tag);
-    for (const [k, v] of Object.entries(props || {})) n.setAttribute(k, v);
-    n.append(...filhos);
-    return n;
-  }
-
-  // Um caminho só para todos os pontos acesos e outro para os apagados.
-  function matriz(linhas, { passo = 3.1, ponto = 2.3, classe = '' } = {}) {
-    let on = '';
-    let off = '';
-    linhas.forEach((linha, y) => [...linha].forEach((c, x) => {
-      const d = `M${((x + 0.5) * passo).toFixed(2)} ${((y + 0.5) * passo).toFixed(2)}h.01`;
-      if (c === 'X') on += d; else off += d;
-    }));
-    const w = (linhas[0].length * passo).toFixed(2);
-    const h = (linhas.length * passo).toFixed(2);
-    const aceso = svg('path', { class: 'on', d: on, 'stroke-width': ponto });
-    if (classe === 'laranja') aceso.setAttribute('style', 'stroke:url(#led-laranja)');
-    return svg('svg', { class: `matriz ${classe}`, width: w, height: h, viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' },
-      svg('path', { class: 'off', d: off, 'stroke-width': ponto }), aceso);
-  }
-
-  function numero(texto, opcoes) {
-    const linhas = Array(9).fill('');
-    [...texto].forEach((c, i) => DIGITOS[c].forEach((l, y) => { linhas[y] += (i ? '..' : '') + l; }));
-    return matriz(linhas, opcoes);
-  }
-
-  // Cores dos LEDs e do arco do mostrador, usadas por todos os desenhos.
-  document.body.append(svg('svg', { width: 0, height: 0, 'aria-hidden': 'true', style: 'position:absolute' },
-    svg('defs', {},
-      svg('linearGradient', { id: 'led-laranja', x1: 0, y1: 0, x2: 0, y2: 1 },
-        svg('stop', { offset: 0, 'stop-color': '#ffc79c' }),
-        svg('stop', { offset: 0.45, 'stop-color': '#ff7a2c' }),
-        svg('stop', { offset: 1, 'stop-color': '#d9520a' })),
-      svg('linearGradient', { id: 'arco', x1: -126, y1: 0, x2: 126, y2: 0, gradientUnits: 'userSpaceOnUse' },
-        svg('stop', { offset: 0, 'stop-color': '#ff6a1a', 'stop-opacity': 0 }),
-        svg('stop', { offset: 0.2, 'stop-color': '#ff7a2c', 'stop-opacity': 0.85 }),
-        svg('stop', { offset: 0.5, 'stop-color': '#ffb888' }),
-        svg('stop', { offset: 0.8, 'stop-color': '#ff7a2c', 'stop-opacity': 0.85 }),
-        svg('stop', { offset: 1, 'stop-color': '#ff6a1a', 'stop-opacity': 0 })))));
 
   // ---------------------------------------------------------------------------
   // Letreiro: a frase é lida da letra em pixels e redesenhada ponto por ponto.
@@ -268,88 +183,63 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Parte da noite: o ponteiro é a hora de agora; aceso, o próximo horário.
+  // Momentos do dia: o mostrador, a tabela e os avisos. Tocar numa linha da tabela muda o momento.
   // ---------------------------------------------------------------------------
-  const ANGULO = 38;            // do centro até o primeiro e o último horário
-  const RAIO = 178;
-  const EIXO = 26;              // o eixo do ponteiro fica abaixo da tela
-  const VIRADA = 5 * 60;        // às 05:00 o mostrador volta para o começo da noite
-  const TOLERANCIA = 10;        // minutos em que um horário continua aceso depois de chegar
+  function linhaDoMomento(i) {
+    return el('li', { class: 'passo', 'data-id': i.id },
+      el('button', { class: 'passo-botao', type: 'button', 'aria-label': `Mudar momento: ${i.hora || i.quando}, ${i.texto}` },
+        i.hora
+          ? el('span', { class: 'passo-hora' }, el('time', { datetime: i.hora }, i.hora), i.ate && el('small', {}, `até ${i.ate}`))
+          : el('span', { class: 'passo-quando' }, i.quando),
+        el('span', {}, el('span', { class: 'passo-texto' }, i.texto), i.nota && el('span', { class: 'nota' }, i.nota)),
+        matriz(ICONES[i.icone] || ICONES.relogio, { passo: 2.7, ponto: 2, classe: i.aviso ? 'laranja' : '' })));
+  }
 
-  const minutos = (hora) => { const [h, m] = hora.split(':').map(Number); return h * 60 + m; };
+  // A última linha de cada parte é uma vaga: tocar nela cria um momento.
+  function linhaVaga(parte) {
+    const ultimo = parte.itens[parte.itens.length - 1];
+    return el('li', { class: 'passo vaga', 'data-perto': ultimo ? ultimo.hora || ultimo.perto : parte.desde },
+      el('button', { class: 'passo-botao', type: 'button' },
+        el('span', { class: 'passo-hora', 'aria-hidden': 'true' }, '--:--'),
+        el('span', { class: 'passo-texto' }, 'Adicionar momento'),
+        matriz(SINAIS.mais, { passo: 2.7, ponto: 2 })));
+  }
 
-  function widgetNoite({ titulo, itens }) {
-    const marcados = itens.filter((i) => i.hora);
-    const inicio = minutos(marcados[0].hora);
-    const fim = minutos(marcados[marcados.length - 1].hora);
-    const angulo = (min) => -ANGULO + (2 * ANGULO * (min - inicio)) / (fim - inicio);
-    const ponto = (min, r) => {
-      const a = (angulo(min) * Math.PI) / 180;
-      return [(r * Math.sin(a)).toFixed(2), (EIXO - r * Math.cos(a)).toFixed(2)];
-    };
-    const risco = (min, de, ate, classe) => {
-      const [x1, y1] = ponto(min, de);
-      const [x2, y2] = ponto(min, ate);
-      return svg('line', { class: classe, x1, y1, x2, y2 });
-    };
-
-    const tiques = [];
-    for (let m = inicio; m <= fim; m += 15) {
-      if (!marcados.some((i) => minutos(i.hora) === m)) tiques.push(risco(m, RAIO - 5, RAIO + 1, 'tique'));
-    }
-    const [ax, ay] = ponto(inicio - 26, RAIO);
-    const [bx, by] = ponto(fim + 26, RAIO);
-    const horas = marcados.map((i) => {
-      const [x, y] = ponto(minutos(i.hora), RAIO + 22);
-      const t = svg('text', { x, y: Number(y) + 4 });
-      t.textContent = i.hora;
-      return t;
-    });
-    const agulha = el('div', { class: 'agulha' });
-    const visorAgora = el('div', { class: 'agora' });
-
-    const linhas = itens.map((i) => el('li', { class: 'passo' },
-      i.hora ? el('time', { datetime: i.hora }, i.hora) : el('span', { class: 'quando' }, i.quando),
-      el('div', {}, el('p', { class: 'passo-texto' }, i.texto), i.nota && el('p', { class: 'nota' }, i.nota)),
-      matriz(ICONES[i.icone], { passo: 2.7, ponto: 2, classe: i.aviso ? 'laranja' : '' })));
-
+  function widgetDia(titulo) {
+    const tabela = el('div', {});
     let aceso = null;
-    const atualizar = () => {
-      const d = new Date();
-      let min = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
-      if (min < VIRADA) min += 1440;
-      const a = Math.max(-ANGULO - 6, Math.min(ANGULO + 6, angulo(min)));
-      agulha.style.transform = `rotate(${a.toFixed(2)}deg)`;
-      const alvo = marcados.find((i) => min <= minutos(i.hora) + TOLERANCIA) || marcados[marcados.length - 1];
-      if (alvo === aceso) return;
-      aceso = alvo;
-      visorAgora.replaceChildren(
-        numero(alvo.hora, { passo: 5, ponto: 3.8, classe: 'quente' }),
-        el('p', { class: 'varredura' }, alvo.texto));
-      marcados.forEach((i, n) => {
-        horas[n].setAttribute('class', i === alvo ? 'alvo' : minutos(i.hora) < minutos(alvo.hora) ? 'passou' : '');
-      });
-      itens.forEach((i, n) => linhas[n].classList.toggle('alvo', i === alvo));
+    const acender = (id) => {
+      aceso = id;
+      for (const li of tabela.querySelectorAll('.passo')) li.classList.toggle('alvo', li.dataset.id === id);
     };
+    const mostrador = self.Mostrador(acender);
 
-    const secao = el('section', { class: 'aparelho', id: 'noite', 'aria-labelledby': 't-noite' },
-      placa('t-noite', titulo),
-      el('div', { class: 'tela ponteiro', 'aria-hidden': 'true' },
-        el('div', { class: 'mostrador' },
-          svg('svg', { class: 'escala', width: 1, height: 1 },
-            svg('path', { class: 'arco', d: `M${ax} ${ay}A${RAIO} ${RAIO} 0 0 1 ${bx} ${by}`, stroke: 'url(#arco)' }),
-            ...tiques,
-            ...marcados.map((i) => risco(minutos(i.hora), RAIO - 15, RAIO + 9, 'marco')),
-            ...horas),
-          agulha),
-        visorAgora),
-      el('ol', { class: 'tela passos' }, ...linhas),
-      self.Avisos.chave(itens.filter((i) => i.aviso)));
+    const montar = () => {
+      const partes = Momentos.partes();
+      tabela.replaceChildren(...partes.flatMap((p, n) => [
+        el('div', { class: 'secao' }, el('h3', { class: 'gravado' }, p.titulo),
+          !n && el('span', { class: 'gravado dica' }, 'Toque para mudar')),
+        el('ol', { class: 'tela passos' }, ...p.itens.map(linhaDoMomento), linhaVaga(p)),
+      ]));
+      acender(aceso);
+      mostrador.trocar(partes.flatMap((p) => p.itens));
+    };
+    montar();
+    document.addEventListener('momentos', montar);
 
-    setTimeout(atualizar, semMovimento.matches ? 0 : 420);   // o ponteiro sai do repouso à vista
-    setInterval(atualizar, 15000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizar(); });
-    return secao;
+    // Depois de salvar, o ponteiro vai até o momento, e a linha dele aparece na tela.
+    const aoSalvar = (id) => {
+      mostrador.mostrar(id);
+      tabela.querySelector(`[data-id="${id}"]`)
+        .scrollIntoView({ block: 'nearest', behavior: semMovimento.matches ? 'auto' : 'smooth' });
+    };
+    tabela.addEventListener('click', (e) => {
+      const linha = e.target.closest('.passo');
+      if (linha) Editor.abrir({ item: Momentos.achar(linha.dataset.id), perto: linha.dataset.perto, aoSalvar });
+    });
+
+    return el('section', { class: 'aparelho', id: 'dia', 'aria-labelledby': 't-dia' },
+      placa('t-dia', titulo), mostrador.no, tabela, self.Avisos.painel());
   }
 
   // ---------------------------------------------------------------------------
@@ -387,21 +277,23 @@
   // ---------------------------------------------------------------------------
   // Início
   // ---------------------------------------------------------------------------
-  document.querySelector('#rotina .coluna').append(widgetDiversas(R.diversas), widgetNoite(R.noite), widgetNewsletters());
+  document.querySelector('#rotina .coluna').append(widgetDia(R.dia), widgetNewsletters(), widgetDiversas(R.diversas));
   letreiro(document.querySelector('.letreiro'), R.letreiro);
+  Momentos.copiar();
 
-  // Tocar num aviso abre direto na parte da noite.
-  const irParaNoite = (suave) => document.getElementById('noite')
+  // Tocar num aviso abre direto nos momentos do dia.
+  const irParaDia = (suave) => document.getElementById('dia')
     .scrollIntoView({ block: 'start', behavior: suave && !semMovimento.matches ? 'smooth' : 'auto' });
-  if (location.hash === '#noite') {
+  if (location.hash === '#dia') {
     history.replaceState(history.state, '', location.pathname + location.search);
-    irParaNoite(false);
+    irParaDia(false);
   }
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', async (e) => {
-      if (!e.data || e.data.tipo !== 'noite') return;
+      if (!e.data || e.data.tipo !== 'dia') return;
+      Editor.fechar();
       await APP.newsletters.fechar();
-      irParaNoite(true);
+      irParaDia(true);
     });
   }
 })();

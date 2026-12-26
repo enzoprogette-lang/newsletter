@@ -1,9 +1,11 @@
 'use strict';
 
-// Avisos dos suplementos. Quem toca o aviso é o servidor no Google, na hora certa, mesmo com
-// o app fechado. Aqui ficam só a chave de ligar e o cadastro deste aparelho.
+// Avisos da rotina. Quem toca o aviso é o servidor no Google, na hora certa, mesmo com o app
+// fechado. Aqui ficam a chave de ligar, a lista dos horários e o cadastro deste aparelho.
 self.Avisos = (() => {
   const { servidor } = self.APP;
+  const { Momentos, Editor } = self;
+  const { SINAIS, el, matriz } = self.Desenhos;
   const GUARDADO = 'rt.avisos';              // o que já foi cadastrado no servidor
   const CONFERIR_A_CADA = 6 * 60 * 60 * 1000;
 
@@ -17,9 +19,11 @@ self.Avisos = (() => {
     try { if (v) localStorage.setItem(GUARDADO, JSON.stringify(v)); else localStorage.removeItem(GUARDADO); } catch { /* ok */ }
   };
 
+  const horarios = () => [...new Set(Momentos.avisos().map((a) => a.hora))];
+
   let botao;
   let recado;
-  let horarios = '';
+  let lista;
   let ocupado = false;
 
   // ---------------------------------------------------------------------------
@@ -28,10 +32,10 @@ self.Avisos = (() => {
   function dizer(texto, acao) {
     recado.replaceChildren(texto || '');
     if (!acao) return;
-    const n = document.createElement(acao.link ? 'a' : 'button');
-    if (acao.link) Object.assign(n, { href: acao.link, target: '_blank', rel: 'noopener' });
-    else { n.type = 'button'; n.addEventListener('click', acao.fazer); }
-    n.textContent = acao.nome;
+    const n = acao.link
+      ? el('a', { href: acao.link, target: '_blank', rel: 'noopener' }, acao.nome)
+      : el('button', { type: 'button' }, acao.nome);
+    if (acao.fazer) n.addEventListener('click', acao.fazer);
     recado.append(' ', n, '.');
   }
 
@@ -45,16 +49,21 @@ self.Avisos = (() => {
       : 'As notificações deste site estão bloqueadas. Libere nas configurações do navegador e ligue de novo.'),
     semRede: () => dizer('Não consegui falar com o servidor. Confira a internet e tente de novo.'),
     ligado: () => dizer('Ligado. Um aviso de teste está chegando agora.'),
+    vazio: () => dizer('Nenhum aviso na lista. Adicione um para ele tocar.'),
+    reprogramando: () => dizer('Reprogramando os avisos…'),
+    reprogramado: () => dizer('Pronto, avisos reprogramados.'),
+    pendente: () => dizer('Não consegui falar com o servidor agora. A mudança vale assim que o app conseguir.'),
     caiu: () => dizer('O aparelho cancelou os avisos. Ligue de novo para voltar a receber.'),
     falha: (detalhe) => dizer(`Não deu para ligar os avisos.${detalhe ? ` ${detalhe}` : ''}`),
   };
 
+  const ligado = () => suportado && !!ler() && Notification.permission === 'granted';
+
   function pintar() {
     botao.setAttribute('aria-checked', String(ligado()));
     botao.setAttribute('aria-busy', String(ocupado));
+    lista.classList.toggle('ligada', ligado());
   }
-
-  const ligado = () => suportado && !!ler() && Notification.permission === 'granted';
 
   // ---------------------------------------------------------------------------
   // Cadastro
@@ -89,10 +98,12 @@ self.Avisos = (() => {
   }
 
   // Endereço e chaves que o servidor precisa para mandar (e cifrar) o aviso deste aparelho.
-  function cadastro(inscricao) {
+  function cadastro(inscricao, horas) {
     const { endpoint, keys } = inscricao.toJSON();
-    return { aparelho: endpoint, chave: keys.p256dh, segredo: keys.auth, horarios };
+    return { aparelho: endpoint, chave: keys.p256dh, segredo: keys.auth, horarios: horas.join(',') };
   }
+
+  const anotar = (inscricao, horas) => guardar({ aparelho: inscricao.endpoint, horarios: horas.join(','), em: Date.now() });
 
   async function chaveDoServidor() {
     if (servidor.avisos() === undefined) await servidor.sincronizar();
@@ -105,14 +116,16 @@ self.Avisos = (() => {
   async function ligar() {
     if (!suportado) { if (iOS && !instalado) falar.instalar(); else falar.semSuporte(); return; }
     if (!servidor.conectado()) { falar.semServidor(); return; }
+    const horas = horarios();
+    if (!horas.length) { falar.vazio(); return; }
     // O pedido de permissão precisa sair direto do toque, antes de qualquer espera.
     const permissao = await Notification.requestPermission();
     if (permissao !== 'granted') { falar.negado(); return; }
     const chave = await chaveDoServidor();
     if (!chave) { falar.antigo(); return; }
     const inscricao = await inscrever(chave);
-    const r = await servidor.chamar({ avisos: 'ligar', ...cadastro(inscricao) });
-    guardar({ aparelho: inscricao.endpoint, horarios, em: Date.now() });
+    const r = await servidor.chamar({ avisos: 'ligar', ...cadastro(inscricao, horas) });
+    anotar(inscricao, horas);
     if (r.avisos.teste === true) falar.ligado();
     else dizer(`Ligado, mas o aviso de teste não saiu${r.avisos.erro ? `: ${r.avisos.erro}` : '.'}`);
   }
@@ -141,55 +154,102 @@ self.Avisos = (() => {
     } finally {
       ocupado = false;
       pintar();
+      atualizar(); // se a lista mudou enquanto isso
     }
   }
 
-  // A cada tanto, confirma que o aparelho segue inscrito e que o servidor sabe os horários.
+  // Confirma que o aparelho segue inscrito e que o servidor sabe os horários. Responde false
+  // quando não dá para falar com o servidor agora.
   async function conferir() {
     const salvo = ler();
-    if (!salvo || ocupado || !suportado) return;
-    if (Notification.permission !== 'granted') { guardar(null); falar.negado(); pintar(); return; }
+    if (!salvo || !suportado) return true;
+    if (ocupado) return false;
+    if (Notification.permission !== 'granted') { guardar(null); falar.negado(); pintar(); return true; }
     const a = servidor.avisos();
-    if (a === null) { falar.antigo(); return; }
-    if (!a || !a.chave) return;
+    if (a === null) { falar.antigo(); return true; }
+    if (!a || !a.chave) return false;
+    const horas = horarios();
     try {
       const inscricao = await inscrever(a.chave);
-      const igual = inscricao.endpoint === salvo.aparelho && salvo.horarios === horarios;
-      if (igual && Date.now() - salvo.em < CONFERIR_A_CADA) return;
-      const params = { avisos: 'conferir', ...cadastro(inscricao) };
-      if (inscricao.endpoint !== salvo.aparelho) params.antigo = salvo.aparelho;
-      await servidor.chamar(params);
-      guardar({ aparelho: inscricao.endpoint, horarios, em: Date.now() });
+      const igual = inscricao.endpoint === salvo.aparelho && salvo.horarios === horas.join(',');
+      if (igual && Date.now() - salvo.em < CONFERIR_A_CADA) return true;
+      if (horas.length) await contar(inscricao, horas, salvo);
+      else await servidor.chamar({ avisos: 'desligar', aparelho: salvo.aparelho });
+      if (ler()) anotar(inscricao, horas); // a chave pode ter sido desligada enquanto isso
+      return true;
     } catch (err) {
-      if (err && err.kind) return;           // sem rede agora: tenta na próxima vez
+      if (err && err.kind) return false;     // sem rede agora: tenta na próxima vez
       guardar(null);
       falar.caiu();
       pintar();
+      return true;
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // A chave na tela
-  // ---------------------------------------------------------------------------
-  function chave(itens) {
-    horarios = itens.map((i) => i.hora).join(',');
-    const caixa = document.createElement('div');
-    caixa.className = 'avisos';
-    caixa.innerHTML = '<button class="chave" type="button" role="switch" aria-checked="false">' +
-      '<span><b>Avisos</b></span><span class="cursor" aria-hidden="true"><i></i></span></button>' +
-      '<p class="recado" role="status"></p>';
-    botao = caixa.querySelector('.chave');
-    recado = caixa.querySelector('.recado');
-    for (const i of itens) {
-      const linha = document.createElement('small');
-      linha.textContent = `${i.hora} ${i.texto}`;
-      botao.firstChild.append(linha);
+  async function contar(inscricao, horas, salvo) {
+    const mandar = (quais) => servidor.chamar({
+      avisos: 'conferir',
+      ...cadastro(inscricao, quais),
+      ...(inscricao.endpoint !== salvo.aparelho && { antigo: salvo.aparelho }),
+    });
+    // O Google aceita 20 despertadores por projeto, e o servidor marca os novos antes de apagar os
+    // velhos: numa troca grande, saem primeiro os que não valem mais.
+    const antes = salvo.horarios ? salvo.horarios.split(',') : [];
+    if (new Set([...antes, ...horas]).size > 18) {
+      const ficam = horas.filter((h) => antes.includes(h));
+      await mandar(ficam.length ? ficam : horas.slice(0, 1));
     }
+    await mandar(horas);
+  }
+
+  // Roda quando a lista muda e quando o servidor responde: um pedido de cada vez.
+  let fila = Promise.resolve();
+  async function atualizar() {
+    const mudou = ligado() && ler().horarios !== horarios().join(',');
+    if (mudou) falar.reprogramando();
+    fila = fila.then(conferir);
+    const foi = await fila;
+    if (!mudou || !ligado()) return;
+    if (!foi) falar.pendente();
+    else if (horarios().length) falar.reprogramado();
+    else falar.vazio();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Na tela: a chave e a lista. Tocar num aviso muda o horário e o que fazer.
+  // ---------------------------------------------------------------------------
+  function linha(a) {
+    const b = el('button', { class: 'passo-botao', type: 'button', 'aria-label': `Mudar aviso: ${a.hora}, ${a.texto}` },
+      el('span', { class: 'passo-hora' }, el('time', { datetime: a.hora }, a.hora)),
+      el('span', { class: 'passo-texto' }, a.texto),
+      matriz(SINAIS.lapis, { passo: 2, ponto: 1.5 }));
+    b.addEventListener('click', () => Editor.abrir({ item: Momentos.achar(a.id) }));
+    return el('li', { class: 'passo' }, b);
+  }
+
+  function linhaVaga() {
+    const b = el('button', { class: 'passo-botao', type: 'button' },
+      el('span', { class: 'passo-hora', 'aria-hidden': 'true' }, '--:--'),
+      el('span', { class: 'passo-texto' }, 'Adicionar aviso'),
+      matriz(SINAIS.mais, { passo: 2, ponto: 1.5 }));
+    b.addEventListener('click', () => Editor.abrir({}));
+    return el('li', { class: 'passo vaga' }, b);
+  }
+
+  const listar = () => lista.replaceChildren(...Momentos.avisos().map(linha), linhaVaga());
+
+  function painel() {
+    botao = el('button', { class: 'chave', type: 'button', role: 'switch' },
+      el('b', {}, 'Avisos'), el('span', { class: 'cursor', 'aria-hidden': 'true' }, el('i')));
+    recado = el('p', { class: 'recado', role: 'status' });
+    lista = el('ul', { class: 'tela passos avisos-lista' });
     botao.addEventListener('click', tocar);
-    document.addEventListener('servidor', conferir);
+    document.addEventListener('servidor', atualizar);
+    document.addEventListener('momentos', () => { listar(); atualizar(); });
+    listar();
     pintar();
-    return caixa;
+    return el('div', { class: 'avisos' }, botao, recado, lista);
   }
 
-  return { chave };
+  return { painel, ligado };
 })();

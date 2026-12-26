@@ -33,7 +33,7 @@
   <section id="news" role="dialog" aria-modal="true" aria-labelledby="news-titulo" aria-hidden="true">
     <div class="news-fundo" aria-hidden="true"></div>
     <header class="news-topo">
-      <button class="tecla redonda news-voltar" type="button" aria-label="Voltar para a rotina">
+      <button class="tecla cinza news-voltar" type="button" aria-label="Voltar para a rotina">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5m6-6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <h2 id="news-titulo">Newsletters</h2>
@@ -94,12 +94,58 @@
     <div class="edge" aria-hidden="true"></div>
   </section>
 
-  <section id="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title" aria-hidden="true">
+  <!-- Folha para criar ou mudar um momento do dia ou um aviso (editor.js) -->
+  <section id="editor" class="folha" role="dialog" aria-modal="true" aria-labelledby="editor-titulo" aria-hidden="true">
+    <div class="scrim"></div>
+    <form class="card" tabindex="-1" autocomplete="off" novalidate>
+      <header class="editor-topo">
+        <div class="grab" aria-hidden="true"></div>
+        <button class="tecla cinza fecha" type="button" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <div class="editor-titulo">
+          <h2 class="gravado" id="editor-titulo"></h2>
+          <p class="gravado falta" role="alert"></p>
+        </div>
+        <button class="salvar" type="submit">Salvar</button>
+      </header>
+
+      <div class="seletor so-momento" role="radiogroup" aria-label="Tipo de horário">
+        <label><input type="radio" name="tipo" value="hora"><span>Hora certa</span></label>
+        <label><input type="radio" name="tipo" value="quando"><span>Sem hora certa</span></label>
+      </div>
+
+      <div class="tela horario com-hora">
+        <label class="hora"><span class="rotulo">Horário</span><span class="lcd" aria-hidden="true"></span><input type="time" name="hora"></label>
+        <label class="hora ate so-momento"><span class="rotulo">Até (opcional)</span><span class="lcd" aria-hidden="true"></span><input type="time" name="ate"></label>
+      </div>
+      <div class="tela horario sem-hora">
+        <label><span class="rotulo">Quando</span><input type="text" name="quando" maxlength="28" placeholder="Pós-treino" enterkeyhint="done"></label>
+        <label><span class="rotulo">Fica depois de</span><select name="perto"></select></label>
+      </div>
+
+      <label class="campo"><span class="rotulo">O que fazer</span><span class="field"><input type="text" name="texto" maxlength="80" autocapitalize="sentences" enterkeyhint="done"></span></label>
+      <label class="campo so-momento"><span class="rotulo">Observação (opcional)</span><span class="field"><input type="text" name="nota" maxlength="100" autocapitalize="sentences" enterkeyhint="done"></span></label>
+
+      <fieldset class="so-momento">
+        <legend class="rotulo">Ícone</legend>
+        <div class="tela icones"></div>
+      </fieldset>
+
+      <button class="chave so-momento com-hora" type="button" role="switch">
+        <b>Avisar nesse horário</b><span class="cursor" aria-hidden="true"><i></i></span>
+      </button>
+      <p class="recado" role="status"></p>
+      <button class="secondary excluir" type="button"></button>
+    </form>
+  </section>
+
+  <section id="setup" class="folha" role="dialog" aria-modal="true" aria-labelledby="setup-title" aria-hidden="true">
     <div class="scrim"></div>
     <div class="card">
       <div class="grab" aria-hidden="true"></div>
       <h2 id="setup-title">Conectar ao Gmail</h2>
-      <p class="lead">Um pequeno servidor seu no Google (Apps Script) busca as newsletters, só com permissão de leitura, e manda os avisos dos suplementos. Copie o endereço que termina em <b>/exec</b> e cole aqui.</p>
+      <p class="lead">Um pequeno servidor seu no Google (Apps Script) busca as newsletters, só com permissão de leitura, e manda os avisos da rotina. Copie o endereço que termina em <b>/exec</b> e cole aqui.</p>
       <form class="connect" novalidate>
         <label class="field">
           <span class="sr-only">Endereço do Apps Script</span>
@@ -119,7 +165,11 @@
   </section>
 
   <script src="minha-rotina.js" defer></script>
+  <script src="momentos.js" defer></script>
+  <script src="desenhos.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="mostrador.js" defer></script>
+  <script src="editor.js" defer></script>
   <script src="avisos.js" defer></script>
   <script src="rotina.js" defer></script>
 </body>

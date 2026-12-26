@@ -1,8 +1,8 @@
 // Service worker: guarda o app no aparelho para abrir na hora (e offline) e mostra os avisos
-// dos suplementos. As newsletters em si são salvas pelo app (Cache "nl-data"), não aqui.
-importScripts('minha-rotina.js'); // textos e horários dos avisos
+// da rotina. As newsletters em si são salvas pelo app (Cache "nl-data"), não aqui.
+importScripts('minha-rotina.js', 'momentos.js'); // textos e horários dos avisos
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = `nl-shell-${VERSION}`;
 const FILES = [
   './',
@@ -12,6 +12,10 @@ const FILES = [
   'rotina.css',
   'rotina.js',
   'minha-rotina.js',
+  'momentos.js',
+  'desenhos.js',
+  'mostrador.js',
+  'editor.js',
   'avisos.js',
   'fonts/departure-mono.woff2',
   'fonts/geist.woff2',
@@ -75,9 +79,9 @@ self.addEventListener('fetch', (event) => {
 });
 
 // ---------------------------------------------------------------------------
-// Avisos dos suplementos: o servidor manda só o horário; o texto está em minha-rotina.js.
+// Avisos da rotina: o servidor manda só o horário; o texto já está no aparelho.
 // ---------------------------------------------------------------------------
-const COM_AVISO = self.ROTINA.noite.itens.filter((i) => i.aviso);
+const FUSO = 'America/Sao_Paulo';
 
 self.addEventListener('push', (event) => {
   let dados = {};
@@ -85,40 +89,42 @@ self.addEventListener('push', (event) => {
   event.waitUntil(avisar(dados));
 });
 
-function avisar({ hora, teste }) {
-  const agora = new Date();
-  const item = !teste && (COM_AVISO.find((i) => i.hora === hora) || maisRecente(agora));
-  const aviso = item ? item.aviso : {
-    titulo: 'Avisos ligados',
-    texto: COM_AVISO.map((i) => `${i.hora} ${i.texto}`).join('\n'),
-  };
-  const dia = agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-  return self.registration.showNotification(aviso.titulo, {
-    body: aviso.texto,
+async function avisar({ hora, teste }) {
+  const avisos = await self.Momentos.avisosCopiados();
+  const mostrar = (titulo, corpo, tag) => self.registration.showNotification(titulo, {
+    body: corpo,
     icon: 'icons/icon-192.png',
     lang: 'pt-BR',
-    // Se o mesmo aviso chegar duas vezes no dia, o segundo só substitui o primeiro.
-    ...(item && { tag: `${item.hora} ${dia}` }),
+    ...(tag && { tag }),
   });
+  if (teste) return mostrar('Avisos ligados', avisos.map((a) => `${a.hora} ${a.texto}`).join('\n'));
+
+  const agora = new Date();
+  const quando = hora || maisRecente(avisos, agora);
+  const tocam = avisos.filter((a) => a.hora === quando);
+  // A lista mudou e o servidor ainda não sabe. O iPhone corta quem recebe um aviso e não mostra nada.
+  if (!tocam.length) return mostrar('Rotina', 'Este horário mudou. Abra o app para reprogramar os avisos.');
+  // Se o mesmo aviso chegar duas vezes no dia, o segundo só substitui o primeiro.
+  const dia = agora.toLocaleDateString('sv-SE', { timeZone: FUSO });
+  return Promise.all(tocam.map((a) => mostrar(a.titulo, a.corpo, `${a.hora} ${a.titulo} ${dia}`)));
 }
 
 // Sem o horário no aviso, vale o último que passou há menos de uma hora.
-function maisRecente(agora) {
-  const [h, m] = agora.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).split(':');
-  const min = h * 60 + Number(m);
-  return COM_AVISO.filter((i) => {
-    const [ih, im] = i.hora.split(':');
-    const atraso = min - (ih * 60 + Number(im));
-    return atraso >= -3 && atraso < 60;
-  }).pop();
+function maisRecente(avisos, agora) {
+  const min = self.Momentos.minutos(agora.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }));
+  const [perto] = avisos
+    .map((a) => ({ hora: a.hora, atraso: ((min - self.Momentos.minutos(a.hora) + 2160) % 1440) - 720 }))
+    .filter((a) => a.atraso >= -3 && a.atraso < 60)
+    .sort((a, b) => a.atraso - b.atraso);
+  return perto && perto.hora;
 }
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil((async () => {
     const abertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (!abertas.length) return self.clients.openWindow('./#noite');
-    abertas[0].postMessage({ tipo: 'noite' });
+    if (!abertas.length) return self.clients.openWindow('./#dia');
+    abertas[0].postMessage({ tipo: 'dia' });
     return abertas[0].focus();
   })());
 });

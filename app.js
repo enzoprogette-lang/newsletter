@@ -1091,7 +1091,7 @@
         ]));
       } else if (state.push === null) {
         report.append(el('p', { className: 'msg err' }, [
-          'Seu servidor no Google ainda não manda os avisos dos suplementos. ',
+          'Seu servidor no Google ainda não manda os avisos da rotina. ',
           el('a', { href: GUIDE_UPDATE, target: '_blank', rel: 'noopener', textContent: 'Veja como atualizar' }),
           '.',
         ]));
@@ -1213,30 +1213,34 @@
 
   $('.done', setup).addEventListener('click', closeSetup);
 
-  // Arrastar o cartão para baixo fecha.
-  let cardDrag = null;
-  card.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('input, button, a') || card.scrollTop > 0) return;
-    cardDrag = { y0: e.clientY, dy: 0 };
-  });
-  card.addEventListener('pointermove', (e) => {
-    if (!cardDrag) return;
-    cardDrag.dy = Math.max(0, e.clientY - cardDrag.y0);
-    if (cardDrag.dy > 4) {
-      card.style.transition = 'none';
-      card.style.transform = `translateY(${cardDrag.dy}px)`;
-    }
-  });
-  const endCardDrag = () => {
-    if (!cardDrag) return;
-    const { dy } = cardDrag;
-    cardDrag = null;
-    card.style.transition = '';
-    card.style.transform = '';
-    if (dy > 90) closeSetup();
-  };
-  card.addEventListener('pointerup', endCardDrag);
-  card.addEventListener('pointercancel', endCardDrag);
+  // Arrastar a folha para baixo fecha.
+  function dragToClose(sheetCard, close) {
+    let drag = null;
+    sheetCard.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('input, select, label, button, a') || sheetCard.scrollTop > 0) return;
+      drag = { y0: e.clientY, dy: 0 };
+    });
+    sheetCard.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      drag.dy = Math.max(0, e.clientY - drag.y0);
+      if (drag.dy > 4) {
+        sheetCard.style.transition = 'none';
+        sheetCard.style.transform = `translateY(${drag.dy}px)`;
+      }
+    });
+    const end = () => {
+      if (!drag) return;
+      const { dy } = drag;
+      drag = null;
+      sheetCard.style.transition = '';
+      sheetCard.style.transform = '';
+      if (dy > 90) close();
+    };
+    sheetCard.addEventListener('pointerup', end);
+    sheetCard.addEventListener('pointercancel', end);
+  }
+
+  dragToClose(card, closeSetup);
 
   // ---------------------------------------------------------------------------
   // Início
@@ -1267,8 +1271,10 @@
     setTimeout(syncPages, 1200); // depois da entrada da rotina, para não disputar com a animação
   }
 
-  // O que a tela da rotina e os avisos usam daqui.
+  // O que a tela da rotina, o editor e os avisos usam daqui.
   self.APP = {
+    arrastarParaFechar: dragToClose,
+    focar: focusIfKeyboard,
     newsletters: {
       lista: () => ORDER.map((id) => ({ nome: NEWSLETTERS[id].name, icone: NEWSLETTERS[id].icon, nova: isUnread(id) })),
       aberta: () => state.news,

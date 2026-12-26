@@ -405,9 +405,9 @@ button { font: inherit; color: inherit; }
   touch-action: none;
 }
 
-/* ---------- Configuração ---------- */
+/* ---------- Folhas que sobem de baixo: configuração e editor ---------- */
 
-#setup {
+.folha {
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -415,7 +415,7 @@ button { font: inherit; color: inherit; }
   transition: visibility 0s linear 420ms;
 }
 
-#setup.open {
+.folha.open {
   visibility: visible;
   transition-delay: 0s;
 }
@@ -428,7 +428,7 @@ button { font: inherit; color: inherit; }
   transition: opacity 320ms ease;
 }
 
-#setup.open .scrim { opacity: 1; }
+.folha.open .scrim { opacity: 1; }
 
 .card {
   position: absolute;
@@ -450,7 +450,7 @@ button { font: inherit; color: inherit; }
   user-select: text;
 }
 
-#setup.open .card { transform: none; }
+.folha.open .card { transform: none; }
 
 .grab {
   width: 38px;
