@@ -2,7 +2,7 @@
 // da rotina. As newsletters em si são salvas pelo app (Cache "nl-data"), não aqui.
 importScripts('minha-rotina.js', 'momentos.js'); // textos e horários dos avisos
 
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL = `nl-shell-${VERSION}`;
 const FILES = [
   './',
@@ -121,7 +121,7 @@ async function avisar({ hora, teste }) {
   const data = self.Momentos.dataDe(agora);
   const desta = avisos.filter((a) => a.hora === quando).map((a) => ({ ...a, como: self.Momentos.noAviso(a, dia, data) }));
   // A lista mudou e o servidor ainda não sabe.
-  if (!desta.length) return mostrar('Rotina', 'Este horário mudou. Abra o app para reprogramar os avisos.');
+  if (!desta.length) return mostrar('rotina2000s', 'Este horário mudou. Abra o app para reprogramar os avisos.');
   const tocam = desta.filter((a) => a.como === 'toca');
   // Se o mesmo aviso chegar duas vezes no dia, o segundo só substitui o primeiro.
   const tag = (a) => `${a.hora} ${a.titulo} ${data}`;

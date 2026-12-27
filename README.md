@@ -1,4 +1,4 @@
-# Rotina
+# rotina2000s
 
 O app da sua rotina, com as newsletters e as suas ideias por dentro. Ele mostra o que é agora, o que vem a
 seguir e o que cabe no tempo livre, e avisa os horários que você escolher, mesmo fechado.
@@ -170,7 +170,7 @@ os avisos ficam de fora.
 
 O endereço `/exec` continua o mesmo. Faça o item 4 antes do 5: sem autorizar, a versão nova não responde.
 
-> **Nome e ícone novos**: o celular só troca o "N" pelo ícone da rotina se você remover o app e adicionar de novo.
+> **Nome e ícone novos**: o celular só troca o nome e o ícone na Tela de Início se você remover o app e adicionar de novo.
 > Isso apaga o que estava salvo nele (as ideias e as mudanças na rotina também), e você vai precisar do endereço
 > `/exec` para conectar outra vez.
 
@@ -226,8 +226,8 @@ O endereço `/exec` continua o mesmo.
 
 ## Problemas comuns
 
-- **O aviso de teste não chegou**: confira em **Ajustes** → **Notificações** → **Rotina** se estão permitidas (com o
-  ícone antigo, o nome lá é **Newsletters**) e se o iPhone não está no modo Foco. No iPhone, os avisos só funcionam
+- **O aviso de teste não chegou**: confira em **Ajustes** → **Notificações** → **rotina2000s** se estão permitidas (em
+  instalações antigas, o nome lá é **Rotina** ou **Newsletters**) e se o iPhone não está no modo Foco. No iPhone, os avisos só funcionam
   no app aberto pelo ícone da Tela de Início.
 - **Um aviso atrasou ou não veio**: o servidor acorda 2 minutos antes e espera a hora certa, mas o Google às vezes
   atrasa. Sem internet no celular, o aviso ainda vale por 30 minutos. No Apps Script, **Execuções** mostra cada envio.
