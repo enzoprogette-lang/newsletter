@@ -1,11 +1,11 @@
 'use strict';
 
 // Avisos da rotina. Quem toca o aviso é o servidor no Google, na hora certa, mesmo com o app
-// fechado. Aqui ficam a chave de ligar, a lista dos horários e o cadastro deste aparelho.
+// fechado. Cada momento diz se avisa; aqui ficam a chave geral e o cadastro deste aparelho.
 self.Avisos = (() => {
   const { servidor } = self.APP;
-  const { Momentos, Editor } = self;
-  const { SINAIS, el, matriz } = self.Desenhos;
+  const { Momentos } = self;
+  const { el } = self.Desenhos;
   const GUARDADO = 'rt.avisos';              // o que já foi cadastrado no servidor
   const CONFERIR_A_CADA = 6 * 60 * 60 * 1000;
 
@@ -19,11 +19,10 @@ self.Avisos = (() => {
     try { if (v) localStorage.setItem(GUARDADO, JSON.stringify(v)); else localStorage.removeItem(GUARDADO); } catch { /* ok */ }
   };
 
-  const horarios = () => [...new Set(Momentos.avisos().map((a) => a.hora))];
+  const { horarios } = Momentos;
 
   let botao;
   let recado;
-  let lista;
   let ocupado = false;
 
   // ---------------------------------------------------------------------------
@@ -49,7 +48,7 @@ self.Avisos = (() => {
       : 'As notificações deste site estão bloqueadas. Libere nas configurações do navegador e ligue de novo.'),
     semRede: () => dizer('Não consegui falar com o servidor. Confira a internet e tente de novo.'),
     ligado: () => dizer('Ligado. Um aviso de teste está chegando agora.'),
-    vazio: () => dizer('Nenhum aviso na lista. Adicione um para ele tocar.'),
+    vazio: () => dizer('Nenhum momento avisa ainda. Abra um, toque em Mudar e ligue o aviso dele.'),
     reprogramando: () => dizer('Reprogramando os avisos…'),
     reprogramado: () => dizer('Pronto, avisos reprogramados.'),
     pendente: () => dizer('Não consegui falar com o servidor agora. A mudança vale assim que o app conseguir.'),
@@ -62,7 +61,6 @@ self.Avisos = (() => {
   function pintar() {
     botao.setAttribute('aria-checked', String(ligado()));
     botao.setAttribute('aria-busy', String(ocupado));
-    lista.classList.toggle('ligada', ligado());
   }
 
   // ---------------------------------------------------------------------------
@@ -216,39 +214,20 @@ self.Avisos = (() => {
   }
 
   // ---------------------------------------------------------------------------
-  // Na tela: a chave e a lista. Tocar num aviso muda o horário e o que fazer.
+  // Na tela: a chave geral
   // ---------------------------------------------------------------------------
-  function linha(a) {
-    const b = el('button', { class: 'passo-botao', type: 'button', 'aria-label': `Mudar aviso: ${a.hora}, ${a.texto}` },
-      el('span', { class: 'passo-hora' }, el('time', { datetime: a.hora }, a.hora)),
-      el('span', { class: 'passo-texto' }, a.texto),
-      matriz(SINAIS.lapis, { passo: 2, ponto: 1.5 }));
-    b.addEventListener('click', () => Editor.abrir({ item: Momentos.achar(a.id) }));
-    return el('li', { class: 'passo' }, b);
-  }
-
-  function linhaVaga() {
-    const b = el('button', { class: 'passo-botao', type: 'button' },
-      el('span', { class: 'passo-hora', 'aria-hidden': 'true' }, '--:--'),
-      el('span', { class: 'passo-texto' }, 'Adicionar aviso'),
-      matriz(SINAIS.mais, { passo: 2, ponto: 1.5 }));
-    b.addEventListener('click', () => Editor.abrir({}));
-    return el('li', { class: 'passo vaga' }, b);
-  }
-
-  const listar = () => lista.replaceChildren(...Momentos.avisos().map(linha), linhaVaga());
-
   function painel() {
     botao = el('button', { class: 'chave', type: 'button', role: 'switch' },
       el('b', {}, 'Avisos'), el('span', { class: 'cursor', 'aria-hidden': 'true' }, el('i')));
     recado = el('p', { class: 'recado', role: 'status' });
-    lista = el('ul', { class: 'tela passos avisos-lista' });
     botao.addEventListener('click', tocar);
     document.addEventListener('servidor', atualizar);
-    document.addEventListener('momentos', () => { listar(); atualizar(); });
-    listar();
+    // O tipo do dia e os momentos mudam o que precisa tocar; marcar como feito, não.
+    const seMudou = () => { if (ligado() && ler().horarios !== horarios().join(',')) atualizar(); };
+    document.addEventListener('momentos', seMudou);
+    document.addEventListener('dia', seMudou);
     pintar();
-    return el('div', { class: 'avisos' }, botao, recado, lista);
+    return el('div', { class: 'avisos' }, botao, recado);
   }
 
   return { painel, ligado };

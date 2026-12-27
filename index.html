@@ -22,21 +22,59 @@
 <body>
   <div class="ambiente" aria-hidden="true"><i></i><i></i><i></i></div>
 
-  <!-- Tela principal: rotina.js monta os aparelhos com os textos de minha-rotina.js -->
-  <main id="rotina">
+  <div id="abas">
+  <!-- Hoje: rotina.js monta o aparelho com o que está em momentos.js -->
+  <main id="hoje" class="aba">
     <h1 class="sr-only">Rotina</h1>
-    <div class="coluna"></div>
+    <div class="rolagem"><div class="coluna"></div></div>
+    <div class="letreiro" aria-hidden="true"></div>
   </main>
-  <div class="letreiro" aria-hidden="true"></div>
 
-  <!-- App de newsletters, por dentro do app de rotina -->
-  <section id="news" role="dialog" aria-modal="true" aria-labelledby="news-titulo" aria-hidden="true">
-    <div class="news-fundo" aria-hidden="true"></div>
-    <header class="news-topo">
-      <button class="tecla cinza news-voltar" type="button" aria-label="Voltar para a rotina">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5m6-6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <!-- Livre: o que fazer quando dá tempo (livre.js) -->
+  <section id="livre" class="aba" aria-labelledby="livre-titulo">
+    <div class="rolagem"><div class="coluna"></div></div>
+    <header class="topo"><h2 id="livre-titulo">Livre</h2></header>
+  </section>
+
+  <!-- Ideias: um aparelho com duas divisões, curto e longo prazo (ideias.js) -->
+  <section id="ideias" class="aba" aria-label="Ideias">
+    <div class="sheet">
+      <header class="bar">
+        <button class="tecla cinza back" type="button" aria-label="Voltar para a lista">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5m6-6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="seletor" role="radiogroup" aria-label="Prazo">
+          <label><input type="radio" name="prazo" value="curto" checked><span>Curto prazo</span></label>
+          <label><input type="radio" name="prazo" value="longo"><span>Longo prazo</span></label>
+        </div>
+        <button class="tecla cinza lixo" type="button" aria-label="Excluir ideia">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 11v5M13.8 11v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </header>
+      <div class="tela leitura">
+        <div class="prazos">
+          <div class="prazo" role="group" aria-label="Curto prazo"></div>
+          <div class="prazo" role="group" aria-label="Longo prazo"></div>
+        </div>
+        <div class="tela escrita" aria-hidden="true">
+          <header>
+            <p class="rotulo" role="status"></p>
+            <button class="praticar" type="button">Colocar em prática</button>
+          </header>
+          <textarea aria-label="Ideia" placeholder="Escreva sua ideia" autocapitalize="sentences"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="edge" aria-hidden="true"></div>
+  </section>
+
+  <!-- Leitura: as newsletters que a pessoa escolheu (app.js) -->
+  <section id="leitura" class="aba" aria-labelledby="leitura-titulo">
+    <header class="topo">
+      <h2 id="leitura-titulo">Leitura</h2>
+      <button class="tecla cinza escolher" type="button" aria-label="Escolher os canais">
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M4 8h9m5 0h2M4 16h2m5 0h9M15.5 5.6a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8zM8.5 13.6a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </button>
-      <h2 id="news-titulo">Newsletters</h2>
     </header>
     <div id="home">
       <div class="grid">
@@ -75,8 +113,10 @@
       </div>
       <button id="status" type="button"></button>
     </div>
-    <div class="news-borda" aria-hidden="true"></div>
   </section>
+
+  <nav class="barra" aria-label="Abas"></nav>
+  </div>
 
   <section id="reader" class="leitor" role="dialog" aria-modal="true" aria-labelledby="bar-name" aria-hidden="true">
     <div class="sheet">
@@ -104,41 +144,7 @@
     <div class="edge" aria-hidden="true"></div>
   </section>
 
-  <!-- Ideias: um aparelho com duas divisões, curto e longo prazo (ideias.js) -->
-  <section id="ideias" class="leitor" role="dialog" aria-modal="true" aria-label="Ideias" aria-hidden="true">
-    <div class="sheet">
-      <header class="bar">
-        <button class="tecla cinza back" type="button" aria-label="Voltar">
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 12H5m6-6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <div class="seletor" role="radiogroup" aria-label="Prazo">
-          <label><input type="radio" name="prazo" value="curto" checked><span>Curto prazo</span></label>
-          <label><input type="radio" name="prazo" value="longo"><span>Longo prazo</span></label>
-        </div>
-        <div class="acao">
-          <button class="tecla mais" type="button" aria-label="Nova ideia">
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          </button>
-          <button class="tecla cinza lixo" type="button" aria-label="Excluir ideia">
-            <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 11v5M13.8 11v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-      </header>
-      <div class="tela leitura">
-        <div class="prazos">
-          <div class="prazo" role="group" aria-label="Curto prazo"></div>
-          <div class="prazo" role="group" aria-label="Longo prazo"></div>
-        </div>
-        <div class="tela escrita" aria-hidden="true">
-          <p class="rotulo" role="status"></p>
-          <textarea aria-label="Ideia" placeholder="Escreva sua ideia" autocapitalize="sentences"></textarea>
-        </div>
-      </div>
-    </div>
-    <div class="edge" aria-hidden="true"></div>
-  </section>
-
-  <!-- Folha para criar ou mudar um momento do dia ou um aviso (editor.js) -->
+  <!-- O "+" e o "Mudar": uma pergunta só, quando? A resposta diz onde o item fica (editor.js) -->
   <section id="editor" class="folha" role="dialog" aria-modal="true" aria-labelledby="editor-titulo" aria-hidden="true">
     <div class="scrim"></div>
     <form class="card" tabindex="-1" autocomplete="off" novalidate>
@@ -154,39 +160,110 @@
         <button class="salvar" type="submit">Salvar</button>
       </header>
 
-      <div class="seletor so-momento" role="radiogroup" aria-label="Tipo de horário">
-        <label><input type="radio" name="tipo" value="hora"><span>Hora certa</span></label>
-        <label><input type="radio" name="tipo" value="quando"><span>Sem hora certa</span></label>
-      </div>
+      <label class="campo"><span class="rotulo">O que é</span><span class="field"><textarea name="texto" rows="1" autocapitalize="sentences"></textarea></span></label>
 
-      <div class="tela horario com-hora">
-        <label class="hora"><span class="rotulo">Horário</span><span class="lcd" aria-hidden="true"></span><input type="time" name="hora"></label>
-        <label class="hora ate so-momento"><span class="rotulo">Até (opcional)</span><span class="lcd" aria-hidden="true"></span><input type="time" name="ate"></label>
-      </div>
-      <div class="tela horario sem-hora">
-        <label><span class="rotulo">Quando</span><input type="text" name="quando" maxlength="28" placeholder="Pós-treino" enterkeyhint="done"></label>
-        <label><span class="rotulo">Fica depois de</span><select name="perto"></select></label>
-      </div>
-
-      <label class="campo"><span class="rotulo">O que fazer</span><span class="field"><input type="text" name="texto" maxlength="80" autocapitalize="sentences" enterkeyhint="done"></span></label>
-      <label class="campo so-momento"><span class="rotulo">Observação (opcional)</span><span class="field"><input type="text" name="nota" maxlength="100" autocapitalize="sentences" enterkeyhint="done"></span></label>
-
-      <fieldset class="so-momento">
-        <legend class="rotulo">Ícone</legend>
-        <div class="tela icones"></div>
+      <fieldset class="pergunta">
+        <legend class="rotulo">Quando</legend>
+        <label class="tela"><input type="radio" name="lugar" value="hora"><b>Tem hora</b><span>Entra no dia</span></label>
+        <label class="tela"><input type="radio" name="lugar" value="depende"><b>Depende de algo</b><span>Antes ou depois de outro</span></label>
+        <label class="tela"><input type="radio" name="lugar" value="livre"><b>Quando der</b><span>Fica em Livre</span></label>
+        <label class="tela"><input type="radio" name="lugar" value="ideia"><b>Um dia</b><span>Fica em Ideias</span></label>
       </fieldset>
 
-      <button class="chave so-momento com-hora" type="button" role="switch">
-        <b>Avisar nesse horário</b><span class="cursor" aria-hidden="true"><i></i></span>
-      </button>
+      <div class="tela horario com-hora" data-em="hora">
+        <label class="hora"><span class="rotulo">Horário</span><span class="lcd" aria-hidden="true"></span><input type="time" name="hora"></label>
+        <label class="hora ate"><span class="rotulo">Até (opcional)</span><span class="lcd" aria-hidden="true"></span><input type="time" name="ate"></label>
+      </div>
+      <div class="seletor vez" role="radiogroup" aria-label="Em que dia" data-em="hora" style="--n: 3">
+        <label><input type="radio" name="vez" value="sempre"><span>Todo dia</span></label>
+        <label><input type="radio" name="vez" value="hoje"><span>Só hoje</span></label>
+        <label><input type="radio" name="vez" value="amanha"><span>Só amanhã</span></label>
+      </div>
+
+      <div class="tela horario" data-em="depende">
+        <label><span class="rotulo">Depende de</span><select name="base"></select></label>
+        <label class="com-base"><span class="rotulo">Chega</span><select name="folga"></select></label>
+        <label class="sem-base"><span class="rotulo">Quando é</span><input type="text" name="quando" maxlength="28" placeholder="Pós-treino" enterkeyhint="done"></label>
+        <label class="sem-base"><span class="rotulo">Na lista, fica depois de</span><select name="perto"></select></label>
+      </div>
+
+      <div class="bloco" data-em="livre">
+        <span class="rotulo">Quanto tempo leva</span>
+        <div class="seletor" role="radiogroup" aria-label="Quanto tempo leva" style="--n: 3">
+          <label><input type="radio" name="dura" value="15"><span>15 min</span></label>
+          <label><input type="radio" name="dura" value="60"><span>1 h</span></label>
+          <label><input type="radio" name="dura" value="120"><span>2 h ou mais</span></label>
+        </div>
+        <button class="chave" type="button" role="switch" data-chave="prioridade"><b>Prioridade 01</b><span class="cursor" aria-hidden="true"><i></i></span></button>
+        <button class="chave" type="button" role="switch" data-chave="volta"><b>Volta no dia seguinte</b><span class="cursor" aria-hidden="true"><i></i></span></button>
+      </div>
+
+      <div class="bloco" data-em="ideia">
+        <span class="rotulo">Prazo</span>
+        <div class="seletor" role="radiogroup" aria-label="Prazo">
+          <label><input type="radio" name="prazo-novo" value="curto"><span>Curto prazo</span></label>
+          <label><input type="radio" name="prazo-novo" value="longo"><span>Longo prazo</span></label>
+        </div>
+      </div>
+
+      <button class="chave com-aviso" type="button" role="switch" data-chave="aviso" data-em="hora depende"><b>Avisar nesse horário</b><span class="cursor" aria-hidden="true"><i></i></span></button>
       <p class="recado" role="status"></p>
+
+      <label class="campo" data-em="hora depende livre"><span class="rotulo">Observação (opcional)</span><span class="field"><textarea name="nota" rows="1" autocapitalize="sentences"></textarea></span></label>
+
+      <button class="mais-opcoes" type="button" aria-expanded="false" data-em="hora depende livre">Mais opções</button>
+      <div class="opcoes" data-em="hora depende livre">
+        <div class="bloco">
+          <span class="rotulo">Ao tocar, abre</span>
+          <div class="seletor" role="radiogroup" aria-label="Ao tocar, abre" style="--n: 4">
+            <label><input type="radio" name="acao" value=""><span>Nada</span></label>
+            <label><input type="radio" name="acao" value="leitura"><span>Leitura</span></label>
+            <label><input type="radio" name="acao" value="lista"><span>Lista</span></label>
+            <label><input type="radio" name="acao" value="cronometro"><span>Tempo</span></label>
+          </div>
+          <label class="campo com-lista"><span class="rotulo">A lista, um por linha</span><span class="field"><textarea name="lista" rows="3" autocapitalize="sentences"></textarea></span></label>
+        </div>
+        <fieldset class="tipos" data-em="hora depende">
+          <legend class="rotulo">Em que dias aparece</legend>
+        </fieldset>
+        <button class="chave" type="button" role="switch" data-chave="essencial" data-em="hora depende"><b>Fica no dia leve</b><span class="cursor" aria-hidden="true"><i></i></span></button>
+        <fieldset>
+          <legend class="rotulo">Ícone</legend>
+          <div class="tela icones"></div>
+        </fieldset>
+      </div>
+
       <button class="secondary excluir" type="button"></button>
     </form>
   </section>
 
+  <!-- A ficha de um item: o que dá para fazer com ele agora (ficha.js) -->
+  <section id="ficha" class="folha" role="dialog" aria-modal="true" aria-labelledby="ficha-titulo" aria-hidden="true">
+    <div class="scrim"></div>
+    <div class="card" tabindex="-1"></div>
+  </section>
+
+  <!-- Revisão da semana: uma ideia parada de cada vez (ideias.js) -->
+  <section id="revisao" class="folha" role="dialog" aria-modal="true" aria-labelledby="revisao-titulo" aria-hidden="true">
+    <div class="scrim"></div>
+    <div class="card" tabindex="-1"></div>
+  </section>
+
+  <!-- Quais canais aparecem em Leitura (app.js) -->
+  <section id="canais" class="folha" role="dialog" aria-modal="true" aria-labelledby="canais-titulo" aria-hidden="true">
+    <div class="scrim"></div>
+    <div class="card" tabindex="-1">
+      <div class="grab" aria-hidden="true"></div>
+      <h2 id="canais-titulo">Seus canais</h2>
+      <p class="lead">Só os ligados aparecem em Leitura.</p>
+      <ul></ul>
+      <button class="secondary conexao" type="button">Conexão com o Gmail</button>
+    </div>
+  </section>
+
   <section id="setup" class="folha" role="dialog" aria-modal="true" aria-labelledby="setup-title" aria-hidden="true">
     <div class="scrim"></div>
-    <div class="card">
+    <div class="card" tabindex="-1">
       <div class="grab" aria-hidden="true"></div>
       <h2 id="setup-title">Conectar ao Gmail</h2>
       <p class="lead">Um pequeno servidor seu no Google (Apps Script) busca as newsletters, só com permissão de leitura, e manda os avisos da rotina. Copie o endereço que termina em <b>/exec</b> e cole aqui.</p>
@@ -211,12 +288,15 @@
   <script src="minha-rotina.js" defer></script>
   <script src="momentos.js" defer></script>
   <script src="desenhos.js" defer></script>
+  <script src="abas.js" defer></script>
   <script src="escurecer.js" defer></script>
   <script src="app.js" defer></script>
   <script src="mostrador.js" defer></script>
   <script src="editor.js" defer></script>
   <script src="avisos.js" defer></script>
+  <script src="ficha.js" defer></script>
   <script src="ideias.js" defer></script>
+  <script src="livre.js" defer></script>
   <script src="rotina.js" defer></script>
 </body>
 </html>

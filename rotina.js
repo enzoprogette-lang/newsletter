@@ -1,18 +1,19 @@
 'use strict';
 
-// Tela principal: monta os aparelhos da rotina com os textos de minha-rotina.js.
+// Hoje: o letreiro, o mostrador com o que é agora e o que vem a seguir, e a lista do dia.
 (() => {
   const R = self.ROTINA;
-  const { APP, Momentos, Editor, Ideias } = self;
-  const { ICONES, SINAIS, el, svg, matriz, numero } = self.Desenhos;
+  const { APP, Abas, Momentos, Ficha } = self;
+  const { ICONES, SINAIS, el, trocar, matriz, seletor } = self.Desenhos;
   const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 
   // ---------------------------------------------------------------------------
-  // Letreiro: a frase é lida da letra em pixels e redesenhada ponto por ponto.
+  // Letreiro: cada frase é lida da letra em pixels e redesenhada ponto por ponto. A frase da pessoa
+  // se reveza com o que está acontecendo agora.
   // ---------------------------------------------------------------------------
   const COLUNA_MS = 33;    // tempo de cada coluna: mais alto, mais devagar
   const PAUSA_MS = 1600;   // antes de começar a andar
-  const FOLGA = 34;        // colunas vazias entre uma volta e outra
+  const FOLGA = 34;        // colunas vazias entre uma frase e outra
 
   async function pontosDaFrase(texto) {
     const fonte = '44px "Departure Mono"';          // 4 px por ponto da letra
@@ -42,39 +43,55 @@
     return { pontos, colunas: c.width / 4, topo, linhas: base - topo + 1 };
   }
 
-  async function letreiro(raiz, texto) {
+  // frase(n): a que passa na vez n, contando de quando ele começou a andar.
+  async function letreiro(raiz, frase) {
     const vidro = el('div', { class: 'letreiro-vidro' });
+    let vez = 0;
+    const proxima = () => frase(vez++);
     raiz.append(vidro);
-    document.querySelector('#rotina h1').after(el('p', { class: 'sr-only' }, texto)); // para leitores de tela
-    const parado = () => vidro.replaceChildren(el('span', { class: 'letreiro-fixo' }, texto));
+    const parado = () => {
+      const fixo = el('span', { class: 'letreiro-fixo' }, proxima());
+      vidro.replaceChildren(fixo);
+      document.addEventListener('minuto', () => { fixo.textContent = proxima(); });
+    };
     if (semMovimento.matches) { parado(); return; }
-
-    let frase;
-    try { frase = await pontosDaFrase(texto); } catch { parado(); return; }
 
     const tela = el('canvas');
     const g = tela.getContext('2d');
-    const faixa = document.createElement('canvas');
-    const miolo = document.createElement('canvas');
     const fundo = document.createElement('canvas');
-    vidro.append(tela);
     let P = 0;          // tamanho de cada ponto, em pixels da tela
     let colunas = 0;
     let cor = null;
+    let faixas = [];    // as frases na tela, da esquerda para a direita
+    let x = 0;          // em que coluna começa a primeira
+    let vindo = false;
 
-    const desenhaPontos = (c, raio, cor2, brilho) => {
+    const pintarPontos = (frase, raio, cor2, brilho) => {
+      const c = document.createElement('canvas');
       c.width = frase.colunas * P;
       c.height = tela.height;
       const k = c.getContext('2d');
       const margem = Math.round((tela.height / P - frase.linhas) / 2);
       k.fillStyle = cor2;
       if (brilho) { k.shadowColor = cor2; k.shadowBlur = brilho; }
-      for (const [x, y] of frase.pontos) {
+      for (const [px, py] of frase.pontos) {
         k.beginPath();
-        k.arc((x + 0.5) * P, (y - frase.topo + margem + 0.5) * P, raio, 0, 7);
+        k.arc((px + 0.5) * P, (py - frase.topo + margem + 0.5) * P, raio, 0, 7);
         k.fill();
       }
+      return c;
     };
+    const comLuz = (frase) => ({ ...frase, luz: pintarPontos(frase, P * 0.42, '#fff', P * 1.5), miolo: pintarPontos(frase, P * 0.24, '#ffd9bb', 0) });
+
+    // A última frase desenhada de cada texto fica pronta: a da pessoa volta sempre.
+    const prontas = new Map();
+    async function pegar(texto) {
+      const pronta = prontas.get(texto) || comLuz(await pontosDaFrase(texto));
+      prontas.delete(texto);
+      prontas.set(texto, pronta);
+      if (prontas.size > 3) prontas.delete(prontas.keys().next().value);
+      return pronta;
+    }
 
     const montar = () => {
       const dpr = Math.min(3, devicePixelRatio || 1);
@@ -85,16 +102,16 @@
       tela.height = linhas * P;
       tela.style.width = `${tela.width / dpr}px`;
       tela.style.height = `${tela.height / dpr}px`;
-      desenhaPontos(faixa, P * 0.42, '#fff', P * 1.5);
-      desenhaPontos(miolo, P * 0.24, '#ffd9bb', 0);
+      prontas.clear();
+      faixas = faixas.map(comLuz);
       fundo.width = tela.width;
       fundo.height = tela.height;
       const f = fundo.getContext('2d');
       f.fillStyle = 'rgb(255 255 255 / 0.065)';
-      for (let y = 0; y < linhas; y++) {
-        for (let x = 0; x < colunas; x++) {
+      for (let py = 0; py < linhas; py++) {
+        for (let px = 0; px < colunas; px++) {
           f.beginPath();
-          f.arc((x + 0.5) * P, (y + 0.5) * P, P * 0.36, 0, 7);
+          f.arc((px + 0.5) * P, (py + 0.5) * P, P * 0.36, 0, 7);
           f.fill();
         }
       }
@@ -107,16 +124,16 @@
       cor.addColorStop(1, '#807d78');
     };
 
-    const volta = frase.colunas + FOLGA;
-    const inicio = () => Math.round(colunas * 0.1);
-    let passo = 0;
-
     const pintar = () => {
       g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, tela.width, tela.height);
-      const x0 = inicio() - (passo % volta);
-      const copias = [x0 - volta, x0, x0 + volta].filter((x) => x < colunas && x + frase.colunas > 0);
-      for (const x of copias) g.drawImage(faixa, x * P, 0);
+      const naTela = [];
+      let px = x;
+      for (const f of faixas) {
+        if (px < colunas && px + f.colunas > 0) naTela.push([f, px * P]);
+        px += f.colunas + FOLGA;
+      }
+      for (const [f, onde] of naTela) g.drawImage(f.luz, onde, 0);
       g.globalCompositeOperation = 'source-in';
       g.fillStyle = cor;
       g.fillRect(0, 0, tela.width, tela.height);
@@ -124,15 +141,38 @@
       g.drawImage(fundo, 0, 0);
       g.globalCompositeOperation = 'lighter';
       g.globalAlpha = 0.5;
-      for (const x of copias) g.drawImage(miolo, x * P, 0);
+      for (const [f, onde] of naTela) g.drawImage(f.miolo, onde, 0);
       g.globalAlpha = 1;
     };
 
-    montar();
-    pintar();
+    // Quem saiu pela esquerda vai embora, e a próxima já entra na fila.
+    const renovar = () => {
+      while (faixas.length && x + faixas[0].colunas < 0) x += faixas.shift().colunas + FOLGA;
+      if (faixas.length > 1 || vindo) return;
+      vindo = true;
+      pegar(proxima()).then((f) => {
+        if (!faixas.length) x = colunas;
+        faixas.push(f);
+        vindo = false;
+      });
+    };
 
     let ultimo = 0;
-    let espera = PAUSA_MS;
+    let espera = 0;
+    async function comecar() {
+      vez = 0;
+      faixas = [await pegar(proxima())];
+      x = Math.round(colunas * 0.1);
+      espera = PAUSA_MS;
+      renovar();
+      pintar();
+    }
+
+    montar();
+    try { await comecar(); } catch { vez = 0; parado(); return; }
+    vidro.append(tela);
+    // O app voltou para a frente: o "agora" de quando ele saiu já passou.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) comecar(); });
     const quadro = (t) => {
       requestAnimationFrame(quadro);
       const dt = Math.min(200, t - ultimo);
@@ -140,186 +180,241 @@
       if (espera > 0) { espera -= dt; ultimo = t; return; }
       if (dt < COLUNA_MS - 4) return;
       ultimo = t;
-      passo++;
+      x--;
+      renovar();
       pintar();
     };
     requestAnimationFrame((t) => { ultimo = t; quadro(t); });
     addEventListener('resize', () => { montar(); pintar(); });
   }
 
-  // ---------------------------------------------------------------------------
-  // Horários e situações de rotina diversas
-  // ---------------------------------------------------------------------------
-  const placa = (id, titulo) => el('header', { class: 'placa' },
-    el('h2', { class: 'gravado', id }, titulo), el('span', { class: 'furos', 'aria-hidden': 'true' }));
-
-  function visor({ icone, texto, nota, larga }) {
-    return el('li', { class: `tela visor${nota || larga ? ' largo' : ''}` },
-      matriz(ICONES[icone]),
-      nota
-        ? el('div', {}, el('p', { class: 'visor-texto' }, texto), el('p', { class: 'nota' }, nota))
-        : el('p', { class: 'visor-texto' }, texto));
-  }
-
-  function widgetDiversas({ titulo, posTreino, livres }) {
-    const p = livres.prioridade;
-    return el('section', { class: 'aparelho', id: 'diversas', 'aria-labelledby': 't-diversas' },
-      el('span', { class: 'disco', 'aria-hidden': 'true' }),
-      placa('t-diversas', titulo),
-      el('div', { class: 'tela linha' },
-        matriz(ICONES[posTreino.icone]),
-        el('div', {},
-          el('h3', { class: 'rotulo' }, posTreino.titulo),
-          el('p', { class: 'forte' }, posTreino.texto))),
-      el('div', { class: 'secao' }, el('h3', { class: 'gravado' }, livres.titulo)),
-      el('div', { class: 'tela prioridade' },
-        el('div', { class: 'prioridade-topo' },
-          numero(p.numero, { passo: 6.2, ponto: 4.7, classe: 'laranja' }),
-          el('p', { class: 'rotulo' }, p.selo)),
-        el('p', { class: 'analisar' }, p.texto),
-        el('ul', { class: 'times' }, ...p.lista.map((t) => el('li', {}, t))),
-        el('p', { class: 'nota' }, p.nota)),
-      el('ul', { class: 'visores' }, ...livres.itens.map(visor)));
+  // O que está acontecendo, em uma frase: "Bom dia. Agora: exposição ao sol, até 06:55."
+  function situacao() {
+    const { item, seguir, estado, min } = Momentos.agora();
+    const d = Momentos.hoje();
+    const h = (min + Momentos.VIRADA) % 1440 / 60;
+    const oi = h >= 4 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite';
+    const tipo = d.leve ? 'dia leve' : d.tipo === 'normal' ? '' : `dia ${{ corrido: 'corrido', descanso: 'de descanso', viagem: 'de viagem' }[d.tipo]}`;
+    return [
+      `${tipo ? `${oi}, ${tipo}` : oi}.`,
+      item && `Agora: ${item.texto}${item.ate ? `, até ${item.ate}` : ''}.`,
+      !item && seguir && (estado === 'livre' ? `Livre até ${seguir.hora}. Depois: ${seguir.texto}.` : `A seguir: ${seguir.texto}, às ${seguir.hora}.`),
+    ].filter(Boolean).join(' ');
   }
 
   // ---------------------------------------------------------------------------
-  // Momentos do dia: o mostrador, a tabela e os avisos. Tocar numa linha da tabela muda o momento.
+  // Embaixo do mostrador: as teclas do que está à vista nele e o que vem a seguir
   // ---------------------------------------------------------------------------
+  let pulo = 0;          // quantas vezes tocaram em "Outra"
+
+  // Abriu um tempo livre: algo de Livre que cabe nele.
+  function sugestao(faltam) {
+    const lista = Momentos.sugestoes(faltam);
+    if (!lista.length) return [];
+    const i = lista[pulo % lista.length];
+    const abrir = el('button', { class: 'toque', type: 'button', 'aria-label': `Abrir: ${i.texto}` });
+    abrir.addEventListener('click', () => Ficha.abrir(i.id));
+    return [
+      el('div', { class: 'tela linha cabe' }, abrir, matriz(ICONES[i.icone] || ICONES.relogio),
+        el('div', {}, el('p', { class: 'rotulo' }, `Cabe agora, leva ${Momentos.emTempo(i.dura || 60)}`), el('p', { class: 'forte' }, i.texto))),
+      el('div', { class: 'comandos' },
+        Ficha.comando(SINAIS.ligar, 'Começar', () => Momentos.comecar(i.id), 'laranja'),
+        lista.length > 1 && Ficha.comando(SINAIS.outra, 'Outra', () => { pulo++; pintarPainel(); })),
+    ];
+  }
+
+  function aSeguir({ seguir }) {
+    const b = el('button', { class: 'seguir', type: 'button' },
+      el('span', { class: 'gravado' }, 'A seguir'), el('b', {}, el('time', { datetime: seguir.hora }, seguir.hora), ' ', seguir.texto),
+      el('span', { class: 'gravado dica' }));
+    b.addEventListener('click', () => Ficha.abrir(seguir.id));
+    return b;
+  }
+
+  const painel = el('div', { class: 'painel' });
+  let noPainel = { explorado: null, agora: Momentos.agora() };
+  let mostrado = '';     // o que está no painel, para só refazer quando muda
+
+  function pintarPainel() {
+    const { explorado, agora } = noPainel;
+    const item = explorado || agora.item;
+    const seguir = !explorado && !agora.amanha && agora.seguir;
+    const d = Momentos.hoje();
+    const livre = !item && agora.estado === 'livre' && !d.leve; // no dia leve, tempo livre é descanso
+    const novo = JSON.stringify([item, item && [d.feitos[item.id], d.marcas[item.id], d.crono], seguir, livre && [pulo, Momentos.sugestoes(agora.faltam)], APP.newsletters.lista()]);
+    if (novo !== mostrado) {
+      mostrado = novo;
+      trocar(painel,
+        ...(item ? [el('div', { class: 'comandos' }, ...Ficha.teclas(item))] : livre ? sugestao(agora.faltam) : []),
+        seguir && aSeguir(agora));
+    }
+    const falta = painel.querySelector('.seguir .dica');
+    if (falta) falta.textContent = `em ${Momentos.emTempo(agora.faltam)}`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // A lista do dia: só a parte de agora fica aberta. Tocar num momento abre a ficha dele, e a tecla
+  // do lado marca como feito.
+  // ---------------------------------------------------------------------------
+  // O sino vai junto da última palavra, para não cair sozinho em outra linha.
+  function comSino(texto) {
+    const corte = texto.lastIndexOf(' ') + 1;
+    return [texto.slice(0, corte), el('span', { class: 'fim' }, texto.slice(corte), matriz(SINAIS.sino, { passo: 1.2, ponto: 0.95, classe: 'laranja' }))];
+  }
+
   function linhaDoMomento(i) {
-    return el('li', { class: 'passo', 'data-id': i.id },
-      el('button', { class: 'passo-botao', type: 'button', 'aria-label': `Mudar momento: ${i.hora || i.quando}, ${i.texto}` },
-        i.hora
-          ? el('span', { class: 'passo-hora' }, el('time', { datetime: i.hora }, i.hora), i.ate && el('small', {}, `até ${i.ate}`))
-          : el('span', { class: 'passo-quando' }, i.quando),
-        el('span', {}, el('span', { class: 'passo-texto' }, i.texto), i.nota && el('span', { class: 'nota' }, i.nota)),
-        matriz(ICONES[i.icone] || ICONES.relogio, { passo: 2.7, ponto: 2, classe: i.aviso ? 'laranja' : '' })));
+    // Os espaços não aparecem: são para o leitor de tela não juntar "18:30" com "Janta".
+    const botao = el('button', { class: 'passo-botao', type: 'button' },
+      i.hora
+        ? el('span', { class: 'passo-hora' }, el('time', { datetime: i.hora }, i.hora), i.ate && el('small', {}, ` até ${i.ate}`))
+        : el('span', { class: 'passo-quando' }, i.quando),
+      ' ',
+      el('span', {},
+        el('span', { class: 'passo-texto' }, ...(i.aviso && i.hora ? comSino(i.texto) : [i.texto])),
+        ' ', i.nota && el('span', { class: 'nota' }, i.nota)));
+    botao.addEventListener('click', () => Ficha.abrir(i.id));
+    const pino = el('button', { class: 'pino', type: 'button', 'aria-label': `Feito: ${i.texto}` },
+      matriz(ICONES[i.icone] || ICONES.relogio, { passo: 2.5, ponto: 1.85 }), matriz(SINAIS.visto, { passo: 2.5, ponto: 1.85, classe: 'laranja' }));
+    pino.addEventListener('click', () => Momentos.marcar(i.id));
+    return el('li', { class: 'passo', 'data-id': i.id }, botao, pino);
   }
 
-  // A última linha de cada parte é uma vaga: tocar nela cria um momento.
-  function linhaVaga(parte) {
-    const ultimo = parte.itens[parte.itens.length - 1];
-    return el('li', { class: 'passo vaga', 'data-perto': ultimo ? ultimo.hora || ultimo.perto : parte.desde },
-      el('button', { class: 'passo-botao', type: 'button' },
-        el('span', { class: 'passo-hora', 'aria-hidden': 'true' }, '--:--'),
-        el('span', { class: 'passo-texto' }, 'Adicionar momento'),
-        matriz(SINAIS.mais, { passo: 2.7, ponto: 2 })));
-  }
+  const TEXTOS = {
+    corrido: 'Dia corrido: só o que não dá para pular. Volta ao normal amanhã.',
+    descanso: 'Dia de descanso. Volta ao normal amanhã.',
+    viagem: 'Dia de viagem. Fica assim até você mudar.',
+    leve: 'Dia leve: só o essencial. O resto pode esperar.',
+  };
 
   function widgetDia(titulo) {
-    const tabela = el('div', {});
-    let aceso = null;
-    const acender = (id) => {
-      aceso = id;
-      for (const li of tabela.querySelectorAll('.passo')) li.classList.toggle('alvo', li.dataset.id === id);
-    };
-    const mostrador = self.Mostrador(acender);
+    const tabela = el('div', { class: 'partes' });
+    const recado = el('p', { class: 'recado', role: 'status' });
+    const leve = el('button', { class: 'luz', type: 'button' }, el('i'), 'Dia leve');
+    const tipo = seletor('Tipo do dia', Momentos.TIPOS, Momentos.hoje().tipo, (t) => Momentos.mudarTipo(t));
+    leve.addEventListener('click', () => Momentos.mudarLeve(!Momentos.hoje().leve));
 
-    const montar = () => {
-      const partes = Momentos.partes();
-      tabela.replaceChildren(...partes.flatMap((p, n) => [
-        el('div', { class: 'secao' }, el('h3', { class: 'gravado' }, p.titulo),
-          !n && el('span', { class: 'gravado dica' }, 'Toque para mudar')),
-        el('ol', { class: 'tela passos' }, ...p.itens.map(linhaDoMomento), linhaVaga(p)),
-      ]));
-      acender(aceso);
-      mostrador.trocar(partes.flatMap((p) => p.itens));
-    };
+    let partes = [];
+    let abertas = new Set();
+    let parteAtual = null;
+    let desenhada = '';     // o que a tabela mostra, para só refazer quando muda
+
+    const mostrador = self.Mostrador((explorado, agora) => {
+      noPainel = { explorado, agora };
+      pintarPainel();
+      const alvo = explorado || agora.item;
+      for (const li of tabela.querySelectorAll('.passo')) {
+        li.classList.toggle('alvo', !!alvo && li.dataset.id === alvo.id);
+        li.classList.toggle('proximo', !explorado && !agora.amanha && !!agora.seguir && li.dataset.id === agora.seguir.id);
+      }
+    });
+    painel.addEventListener('pointerdown', () => mostrador.segurar());
+
+    function abrir(titulo2, sim) {
+      if (sim) abertas.add(titulo2); else abertas.delete(titulo2);
+      for (const s of tabela.children) {
+        const aberta = abertas.has(s.dataset.parte);
+        s.classList.toggle('aberta', aberta);
+        s.firstChild.setAttribute('aria-expanded', String(aberta));
+        s.lastChild.inert = !aberta;
+      }
+    }
+
+    function parte(p) {
+      const topo = el('button', { class: 'secao', type: 'button' }, el('span', { class: 'gravado' }, p.titulo),
+        el('span', { class: 'gravado dica' }), el('i', { class: 'seta' }));
+      topo.addEventListener('click', () => abrir(p.titulo, !abertas.has(p.titulo)));
+      return el('section', { class: 'parte', 'data-parte': p.titulo }, topo, el('div', { class: 'parte-corpo' }, el('div', {},
+        p.itens.length ? el('ol', { class: 'tela passos' }, ...p.itens.map(linhaDoMomento))
+          : el('p', { class: 'recado' }, Momentos.hoje().leve ? 'Nada essencial nesta parte do dia.' : 'Nada marcado nesta parte do dia.'))));
+    }
+
+    // Só as marcas de feito mudam: a tabela fica, e as luzes acendem ou apagam.
+    function pintarFeitos() {
+      partes.forEach((p, n) => {
+        const feitos = p.itens.filter((i) => Momentos.feito(i.id));
+        tabela.children[n].querySelector('.dica').textContent = !p.itens.length ? '' : feitos.length ? `${feitos.length} de ${p.itens.length}` : String(p.itens.length);
+        for (const i of p.itens) {
+          const li = tabela.querySelector(`[data-id="${i.id}"]`);
+          li.classList.toggle('feito', feitos.includes(i));
+          li.querySelector('.pino').setAttribute('aria-pressed', String(feitos.includes(i)));
+        }
+      });
+    }
+
+    function montar() {
+      const d = Momentos.hoje();
+      leve.setAttribute('aria-pressed', String(d.leve));
+      tipo.escolher(d.tipo);
+      recado.textContent = TEXTOS[d.leve ? 'leve' : d.tipo] || '';
+
+      partes = Momentos.partes();
+      const atual = partes.find((p) => p.atual).titulo;
+      if (atual !== parteAtual) abertas = new Set([atual]);
+      parteAtual = atual;
+
+      const nova = JSON.stringify([d.leve, partes]);
+      if (nova !== desenhada) {
+        desenhada = nova;
+        trocar(tabela, ...partes.map(parte));
+        abrir();
+        mostrador.trocar(partes.flatMap((p) => p.itens));
+      }
+      pintarFeitos();
+      if (noPainel.explorado) pintarPainel();
+    }
     montar();
-    document.addEventListener('momentos', montar);
+    for (const evento of ['momentos', 'dia', 'minuto']) document.addEventListener(evento, montar);
+    document.addEventListener('newsletters', pintarPainel);
 
     // Depois de salvar, o ponteiro vai até o momento, e a linha dele aparece na tela.
-    const aoSalvar = (id) => {
+    document.addEventListener('guardado', ({ detail: { id, para } }) => {
+      const linha = tabela.querySelector(`[data-id="${id}"]`);
+      if (para !== 'momentos' || Abas.atual() !== 'hoje' || !linha) return;
+      abrir(linha.closest('.parte').dataset.parte, true);
       mostrador.mostrar(id);
-      tabela.querySelector(`[data-id="${id}"]`)
-        .scrollIntoView({ block: 'nearest', behavior: semMovimento.matches ? 'auto' : 'smooth' });
-    };
-    tabela.addEventListener('click', (e) => {
-      const linha = e.target.closest('.passo');
-      if (linha) Editor.abrir({ item: Momentos.achar(linha.dataset.id), perto: linha.dataset.perto, aoSalvar });
+      linha.scrollIntoView({ block: 'nearest', behavior: semMovimento.matches ? 'auto' : 'smooth' });
     });
 
     return el('section', { class: 'aparelho', id: 'dia', 'aria-labelledby': 't-dia' },
-      placa('t-dia', titulo), mostrador.no, tabela, self.Avisos.painel());
-  }
-
-  // ---------------------------------------------------------------------------
-  // Aparelhos que abrem outra tela: a tecla laranja mostra que são botões
-  // ---------------------------------------------------------------------------
-  function aparelhoQueAbre(id, titulo, tela, abrir) {
-    const seta = svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' },
-      svg('path', { d: 'M5 12h14m-6-6l6 6-6 6', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-    const botao = el('button', { class: 'aparelho abre', id, type: 'button' },
-      el('span', { class: 'placa' },
-        el('span', { class: 'forte' }, titulo),
-        el('span', { class: 'tecla' }, seta)),
-      tela);
-    APP.afundar(botao);
-    botao.addEventListener('click', (e) => abrir(botao, e));
-    return botao;
-  }
-
-  // Um LED por newsletter, aceso quando há edição nova.
-  function widgetNewsletters() {
-    const canais = el('span', { class: 'tela canais', 'aria-hidden': 'true' });
-    const botao = aparelhoQueAbre('abrir-news', 'Newsletters', canais, (origem) => APP.newsletters.abrir(origem));
-
-    const atualizar = () => {
-      const lista = APP.newsletters.lista();
-      if (canais.childElementCount !== lista.length) {
-        canais.replaceChildren(...lista.map((n) => el('span', { class: 'canal' }, el('img', { src: n.icone, alt: '', draggable: 'false' }), el('i'))));
-      }
-      lista.forEach((n, i) => canais.children[i].classList.toggle('nova', n.nova));
-      const novas = lista.filter((n) => n.nova).length;
-      botao.setAttribute('aria-label', 'Abrir Newsletters' + (novas ? `, ${novas} ${novas === 1 ? 'edição nova' : 'edições novas'}` : ''));
-    };
-    document.addEventListener('newsletters', atualizar);
-    atualizar();
-    return botao;
-  }
-
-  // Um visor por prazo, com quantas ideias há e a última. Tocar num deles abre direto nele.
-  function widgetIdeias() {
-    const visores = el('span', { class: 'visores', 'aria-hidden': 'true' });
-    const botao = aparelhoQueAbre('abrir-ideias', 'Ideias', visores, (origem, e) => {
-      const visor = e.target.closest('.visor');
-      Ideias.abrir(origem, visor && visor.dataset.prazo);
-    });
-
-    const atualizar = () => {
-      const resumo = Ideias.resumo();
-      visores.replaceChildren(...resumo.map((p) => el('span', { class: `tela visor ${p.id}`, 'data-prazo': p.id },
-        numero(String(p.total), { passo: 3.8, ponto: 2.9, classe: p.id === 'curto' ? 'laranja' : '' }),
-        el('span', { class: 'visor-texto' },
-          el('span', { class: 'rotulo' }, p.nome),
-          el('span', { class: 'ultima' }, p.ultima || 'Nenhuma ideia ainda')))));
-      botao.setAttribute('aria-label', `Abrir Ideias: ${resumo.map((p) => `${p.total} de ${p.nome.toLowerCase()}`).join(', ')}`);
-    };
-    document.addEventListener('ideias', atualizar);
-    atualizar();
-    return botao;
+      el('header', { class: 'placa' }, el('h2', { class: 'gravado', id: 't-dia' }, titulo), leve),
+      tipo.no, recado, mostrador.no, painel, tabela, self.Avisos.painel());
   }
 
   // ---------------------------------------------------------------------------
   // Início
   // ---------------------------------------------------------------------------
-  document.querySelector('#rotina .coluna')
-    .append(widgetDia(R.dia), widgetNewsletters(), widgetDiversas(R.diversas), widgetIdeias());
-  letreiro(document.querySelector('.letreiro'), R.letreiro);
-  Momentos.copiar();
+  // O tempo anda sozinho: a cada minuto certo do relógio e sempre que o app volta para a frente.
+  let batida = 0;
+  function bater() {
+    clearTimeout(batida);
+    batida = setTimeout(bater, 60000 - (Date.now() % 60000) + 30);
+    Momentos.hoje();       // passou das 04:00? começa um dia novo
+    document.dispatchEvent(new Event('minuto'));
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) bater(); });
+  addEventListener('pageshow', bater);
+  addEventListener('focus', bater);
 
-  // Tocar num aviso abre direto nos momentos do dia.
-  const irParaDia = (suave) => document.getElementById('dia')
-    .scrollIntoView({ block: 'start', behavior: suave && !semMovimento.matches ? 'smooth' : 'auto' });
+  document.querySelector('#hoje .coluna').append(widgetDia(R.dia));
+  document.querySelector('#hoje h1').after(el('p', { class: 'sr-only' }, R.letreiro)); // para leitores de tela
+  letreiro(document.querySelector('.letreiro'), (n) => (n % 2 ? R.letreiro : situacao()));
+  Momentos.copiar();
+  bater();
+
+  // Tocar num aviso abre direto no mostrador, em Hoje.
+  const irParaDia = () => {
+    Abas.ir('hoje');
+    document.querySelector('#hoje .rolagem').scrollTo({ top: 0 });
+  };
   if (location.hash === '#dia') {
     history.replaceState(history.state, '', location.pathname + location.search);
-    irParaDia(false);
+    irParaDia();
   }
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', async (e) => {
       if (!e.data || e.data.tipo !== 'dia') return;
-      Editor.fechar();
       await APP.fecharTudo();
-      irParaDia(true);
+      irParaDia();
     });
   }
 })();

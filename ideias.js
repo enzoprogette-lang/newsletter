@@ -1,53 +1,36 @@
 'use strict';
 
-// Ideias: um bloco de notas com duas divisões, curto e longo prazo. Fica tudo guardado só no
-// aparelho, e o que se escreve é salvo na hora, sem botão de salvar.
+// Ideias: um bloco de notas com duas divisões, curto e longo prazo. O que se escreve é salvo na
+// hora, sem botão de salvar. Daqui uma ideia sai para Livre ou para o dia, e quem ficou parada
+// aparece na revisão da semana.
 self.Ideias = (() => {
-  const { APP } = self;
-  const { el } = self.Desenhos;
-  const GUARDADO = 'rt.ideias';
+  const { APP, Abas, Momentos, Editor, Ficha } = self;
+  const { ICONES, SINAIS, el, trocar, matriz } = self.Desenhos;
   const PRAZOS = [
     { id: 'curto', nome: 'Curto prazo' },
     { id: 'longo', nome: 'Longo prazo' },
   ];
+  const PARADA = 7 * 24 * 60 * 60 * 1000;            // uma semana sem ninguém mexer nela
   const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 
   const tela = document.getElementById('ideias');
   const seletor = tela.querySelector('.seletor');
-  const mais = tela.querySelector('.mais');
   const lixo = tela.querySelector('.lixo');
   const prazos = tela.querySelector('.prazos');      // as duas listas, lado a lado
   const escrita = tela.querySelector('.escrita');    // a ideia aberta, por cima delas
   const data = escrita.querySelector('.rotulo');
   const texto = escrita.querySelector('textarea');
 
-  // ---------------------------------------------------------------------------
-  // O que está guardado: { id, prazo, texto, em }, com a que mudou por último na frente
-  // ---------------------------------------------------------------------------
-  let ideias = [];
-  try { ideias = JSON.parse(localStorage.getItem(GUARDADO)) || []; } catch { /* nada guardado */ }
-
   let aberta = null;     // a ideia que está sendo escrita
   let espera = 0;        // salva quando a pessoa para de digitar
-  let pedido = false;
 
   const vazia = (i) => !i.texto.trim();
-  const doPrazo = (prazo) => ideias.filter((i) => i.prazo === prazo && !vazia(i));
+  const doPrazo = (prazo) => Momentos.ideias().filter((i) => i.prazo === prazo && !vazia(i));
 
   function salvar() {
     clearTimeout(espera);
     espera = 0;
-    ideias.sort((a, b) => b.em - a.em);
-    try {
-      localStorage.setItem(GUARDADO, JSON.stringify(ideias));
-    } catch {
-      cabecalho('Sem espaço no celular: não deu para salvar');
-    }
-    // Pede ao navegador para não apagar as ideias quando faltar espaço.
-    if (!pedido && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-    pedido = true;
-    listar();
-    document.dispatchEvent(new Event('ideias'));
+    if (!Momentos.guardar(aberta, 'ideias')) cabecalho('Sem espaço no celular: não deu para salvar');
   }
 
   const salvarLogo = () => { if (espera) salvar(); };
@@ -56,12 +39,8 @@ self.Ideias = (() => {
     if (document.hidden) salvarLogo();
     else listar();       // o que era de hoje pode ter virado de ontem
   });
-
-  // Para o aparelho da tela principal: quantas há em cada prazo e qual foi a última.
-  const resumo = () => PRAZOS.map((p) => {
-    const lista = doPrazo(p.id);
-    return { ...p, total: lista.length, ultima: lista.length ? linhas(lista[0])[0] : '' };
-  });
+  document.addEventListener('ideias', listar);
+  document.addEventListener('aba', (e) => { if (e.detail === 'ideias') listar(); });
 
   // ---------------------------------------------------------------------------
   // As listas. A primeira linha da ideia é o título dela.
@@ -76,10 +55,20 @@ self.Ideias = (() => {
         el('span', { class: 'nota' }, el('time', {}, APP.quando(i.em)), resto.join(' '))));
   }
 
+  // Em cima da lista, quando alguma ideia ficou parada.
+  function convite(quantas) {
+    const b = el('button', { class: 'revisar', type: 'button' },
+      matriz(ICONES.relogio, { passo: 2.2, ponto: 1.7, classe: 'laranja' }), el('b', {}, 'Revisão da semana'),
+      el('span', { class: 'rotulo' }, `${quantas} ${quantas === 1 ? 'parada' : 'paradas'}`));
+    b.addEventListener('click', comecarRevisao);
+    return b;
+  }
+
   function listar() {
+    const quantas = paradas().length;
     PRAZOS.forEach((p, n) => {
       const lista = doPrazo(p.id);
-      prazos.children[n].replaceChildren(lista.length
+      trocar(prazos.children[n], quantas > 0 && convite(quantas), lista.length
         ? el('ul', {}, ...lista.map(linhaDaIdeia))
         : el('div', { class: 'empty' },
           el('p', { class: 'empty-title' }, 'Nenhuma ideia ainda'),
@@ -124,49 +113,47 @@ self.Ideias = (() => {
   // ---------------------------------------------------------------------------
   const borda = tela.querySelector('.edge');
   const voltar = tela.querySelector('.back');
-  const lugar = APP.camada({ ...APP.sobreARotina, node: tela, body: tela.querySelector('.sheet'), grip: borda, focus: voltar });
   const folha = APP.camada({ node: escrita, behind: [prazos], from: '13px', grip: borda, focus: texto, onClose: guardarAberta });
-
-  function abrir(origem, prazo) {
-    listar();            // as datas mudam de um dia para o outro
-    irPara(prazo || escolhido(), false);
-    lugar.open(origem);
-  }
 
   function escrever(ideia, origem) {
     if (aberta) return;
     folha.open(origem);
     if (!folha.isOpen()) return; // ainda terminando outro movimento
     aberta = ideia;
+    seletor.querySelector(`[value="${ideia.prazo}"]`).checked = true;
     tela.classList.add('escrevendo');
     texto.value = ideia.texto;
     texto.scrollTop = 0;
     hesitar();
-    if (vazia(ideia)) texto.focus({ preventScroll: true }); // no mesmo toque, senão o iPhone não abre o teclado
   }
 
   // Fechar já salva. Sem nenhuma letra, a ideia não fica. Responde para onde a folha volta.
   function guardarAberta() {
     const { id, prazo } = aberta;
-    ideias = ideias.filter((i) => !vazia(i));
-    hesitar();
-    aberta = null;
     texto.blur();        // recolhe o teclado
+    hesitar();
+    if (vazia(aberta)) { clearTimeout(espera); espera = 0; Momentos.tirar(id); }
+    salvarLogo();
+    aberta = null;
     tela.classList.remove('escrevendo');
-    salvar();
     irPara(prazo, false);
     const linha = prazos.querySelector(`[data-id="${id}"]`);
     if (linha) linha.scrollIntoView({ block: 'nearest' }); // o que mudou vai para o começo da lista
-    return linha || mais;
+    return linha || prazos;
   }
 
-  voltar.addEventListener('click', () => (aberta ? folha : lugar).close('button'));
-  mais.addEventListener('click', () => {
-    escrever({ id: `i${Date.now().toString(36)}`, prazo: escolhido(), texto: '', em: Date.now() }, mais);
-  });
+  voltar.addEventListener('click', () => folha.close('button'));
   prazos.addEventListener('click', (e) => {
     const linha = e.target.closest('[data-id]');
-    if (linha) escrever(ideias.find((i) => i.id === linha.dataset.id), linha);
+    if (linha) escrever(Momentos.achar(linha.dataset.id), linha);
+  });
+
+  // Tirar a ideia do papel: a mesma pergunta do "+", já com ela dentro.
+  escrita.querySelector('.praticar').addEventListener('click', async () => {
+    if (vazia(aberta)) return;
+    const { id } = aberta;
+    await folha.close('button');
+    if (!aberta) Editor.abrir({ item: Momentos.achar(id), lugar: 'livre' }); // ainda aberta: tocaram durante a animação
   });
 
   // ---------------------------------------------------------------------------
@@ -180,7 +167,6 @@ self.Ideias = (() => {
   }
 
   texto.addEventListener('input', () => {
-    if (!ideias.includes(aberta)) ideias.push(aberta);
     aberta.texto = texto.value;
     aberta.em = Date.now();
     hesitar();
@@ -225,5 +211,57 @@ self.Ideias = (() => {
   }
   if (visivel) for (const ev of ['resize', 'scroll']) visivel.addEventListener(ev, caber);
 
-  return { abrir, resumo };
+  // ---------------------------------------------------------------------------
+  // Revisão da semana: cada ideia parada é agendada, adiada ou apagada
+  // ---------------------------------------------------------------------------
+  const cartao = document.querySelector('#revisao .card');
+  const revisao = APP.folha({ node: document.getElementById('revisao'), onClose: () => clearTimeout(certezaDela) });
+  let quantas = 0;       // paradas quando a revisão começou
+  let certezaDela = 0;
+
+  function paradas() {
+    return Momentos.ideias().filter((i) => !vazia(i) && Date.now() - Math.max(i.em, i.adiada || 0) >= PARADA);
+  }
+
+  function mostrarParada() {
+    clearTimeout(certezaDela);
+    certezaDela = 0;
+    const fila = paradas();
+    if (!fila.length) {
+      revisao.close();
+      Abas.dizer('Revisão feita');
+      return;
+    }
+    const i = fila[0];
+    quantas = Math.max(quantas, fila.length);
+    const [titulo, ...resto] = linhas(i);
+    const apagar = Ficha.comando(SINAIS.lixo, 'Apagar', () => {
+      if (certezaDela) { Momentos.tirar(i.id); return; }
+      apagar.lastChild.textContent = 'Apagar mesmo?';
+      apagar.classList.add('certeza');
+      certezaDela = setTimeout(mostrarParada, 3500);
+    });
+    trocar(cartao,
+      el('div', { class: 'grab', 'aria-hidden': 'true' }),
+      el('div', { class: 'revisao-topo' }, el('h2', { class: 'gravado', id: 'revisao-titulo' }, 'Revisão da semana'),
+        el('p', { class: 'gravado' }, `${quantas - fila.length + 1} de ${quantas}`)),
+      el('div', { class: 'tela ficha-tela' },
+        el('p', { class: 'rotulo' }, `Parada desde ${APP.quando(i.em)}`),
+        el('p', { class: 'ficha-nome' }, titulo),
+        resto.length > 0 && el('p', { class: 'nota' }, resto.join('\n'))),
+      Ficha.comando(ICONES.relogio, 'Agendar', () => Editor.abrir({ item: i, lugar: 'hora', de: revisao, aoFechar: () => revisao }), 'laranja'),
+      el('div', { class: 'comandos' },
+        Ficha.comando(SINAIS.pausar, 'Adiar', () => Momentos.guardar(Object.assign(i, { adiada: Date.now() }), 'ideias')),
+        apagar));
+  }
+
+  function comecarRevisao() {
+    quantas = 0;
+    mostrarParada();
+    revisao.open();
+  }
+  document.addEventListener('ideias', () => { if (revisao.isOpen()) mostrarParada(); });
+
+  listar();
+  return { prazo: () => (Abas.atual() === 'ideias' ? escolhido() : 'curto') };
 })();

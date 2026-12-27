@@ -1,5 +1,5 @@
-/* Newsletters (por dentro da rotina): cada uma é um aparelho pequeno, com a figura acesa no
-   vidro e um LED laranja quando há edição nova. Ao tocar, ele cresce e vira o leitor.
+/* Leitura: cada newsletter é um aparelho pequeno, com a figura acesa no vidro e um LED laranja
+   quando há edição nova. Ao tocar, ele cresce e vira o leitor.
    Os aparelhos, os vidros e a tela da rotina estão em rotina.css.
    Cada linha é um assunto: dinheiro, ciência e IA, marketing, mundo e futebol. */
 
@@ -11,7 +11,7 @@
 
 :root {
   --topo-news: calc(env(safe-area-inset-top, 0px) + 66px);
-  --base-news: calc(env(safe-area-inset-bottom, 0px) + 50px);
+  --base-news: calc(var(--barra-base) + var(--barra-alt) + 48px);
   --accent: 255 106 26;
   --accent-deep: 176 60 4;  /* mesmo laranja, mais fundo */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -52,20 +52,20 @@ button { font: inherit; color: inherit; }
 }
 
 /* As figurinhas brancas viram desenho claro no vidro preto. */
-.canal img, .tile img, .bar-icon, .flyer, .report li img {
+.canal img, .tile img, .bar-icon, .flyer, .report li img, #canais img {
   filter: invert(1) grayscale(1) brightness(var(--brilho, 1));
   mix-blend-mode: screen;
 }
 
-/* ---------- As oito newsletters ---------- */
+/* ---------- Os canais ---------- */
 
-#news, .leitor, .folha { font-family: var(--texto); }
+.leitor, .folha { font-family: var(--texto); }
 
 #home {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-items: start center;
   padding: var(--topo-news) var(--margem) var(--base-news);
   transition: transform 420ms var(--ease-emph), opacity 420ms var(--ease-emph);
 }
@@ -78,21 +78,22 @@ button { font: inherit; color: inherit; }
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
   gap: 18px 12px;
   width: 100%;
   max-width: 460px;
   height: 100%;
-  max-height: 780px;
+  max-height: calc(var(--linhas, 4) * 200px);
 }
 
 /* Tela deitada ou computador: 4 colunas × 2 linhas. */
 @media (min-aspect-ratio: 1/1) {
+  #home { place-items: center; }
+
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
     max-width: 920px;
-    max-height: 460px;
+    max-height: calc(var(--linhas-largas, 2) * 230px);
   }
 }
 
@@ -162,10 +163,10 @@ button { font: inherit; color: inherit; }
 #status {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--safe-bottom) + 7px);
+  bottom: calc(var(--barra-base) + var(--barra-alt) + 1px);
   transform: translateX(-50%);
   max-width: calc(100% - 28px);
-  padding: 10px 12px;
+  padding: 15px 12px;
   border: 0;
   background: none;
   color: var(--tinta-2);
@@ -179,6 +180,25 @@ button { font: inherit; color: inherit; }
 
 #status.alert { color: rgb(var(--laranja-claro)); }
 #status:empty { opacity: 0; pointer-events: none; }
+
+/* Toque: o aparelho afunda na mesa. */
+.tile.pressed {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    inset 0 -1px 1px rgb(0 0 0 / 0.6),
+    0 2px 0 -1px #100f0f,
+    0 3px 0 -1px rgb(255 255 255 / 0.07),
+    0 16px 26px -10px #000;
+}
+
+/* Escolher os canais. */
+#canais ul { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; }
+#canais .chave { padding: 8px 12px 8px 9px; }
+#canais .chave .tela { flex: none; width: 46px; height: 46px; border-radius: 14px; }
+#canais .chave img { display: block; width: 100%; height: 100%; padding: 2px; }
+#canais .chave b { flex: 1; }
+#canais .secondary { margin-top: 18px; }
 
 /* ---------- Leitor: um aparelho grande, com a edição (ou as ideias) dentro do vidro ---------- */
 
@@ -459,6 +479,7 @@ button { font: inherit; color: inherit; }
 .folha.open .scrim { opacity: 1; }
 
 .card {
+  outline: none;
   position: absolute;
   left: 0;
   right: 0;

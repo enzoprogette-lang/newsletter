@@ -1,34 +1,58 @@
 # Rotina
 
-O app da sua rotina, com as newsletters e as suas ideias por dentro. Ele avisa os horários que você escolher,
-mesmo fechado.
+O app da sua rotina, com as newsletters e as suas ideias por dentro. Ele mostra o que é agora, o que vem a
+seguir e o que cabe no tempo livre, e avisa os horários que você escolher, mesmo fechado.
 
-| Parte da tela | O que tem |
+São quatro abas, com um **+** no meio:
+
+| Aba | O que tem |
 |---|---|
-| **Letreiro** | O lembrete que passa no topo |
-| **Momentos do dia** | A manhã e a noite, do despertador à hora de dormir. O ponteiro mostra a hora de agora, e arrastando ele você passeia pelo dia |
-| **Avisos** | A chave que liga as notificações e a lista do que toca, no fim dos momentos do dia |
-| **Newsletters** | Abre o app de newsletters. Cada LED aceso é uma edição nova |
-| **Horários e situações de rotina diversas** | Pós-treino e momentos livres, com a prioridade 01 em destaque |
+| **Hoje** | O letreiro, o mostrador com a hora de agora e a lista do dia. Só a parte atual do dia fica aberta |
+| **Livre** | O que fazer quando der tempo, com a prioridade 01 no topo e um filtro: 15 min, 1 h ou a tarde toda |
 | **Ideias** | Um bloco de notas com duas divisões: curto prazo e longo prazo |
+| **Leitura** | As newsletters que você escolheu ver. Cada LED aceso é uma edição nova |
 
-## Mudar a rotina
+## Hoje
 
-Pelo próprio app:
+- **O ponteiro anda sozinho**, pela hora do celular. No arco, os trechos laranja são os momentos do dia e o resto
+  é tempo livre. Arraste o ponteiro para passear pelo dia: ele volta para agora em alguns segundos.
+- Embaixo dele ficam o que é **agora**, com as teclas para usar, e o que vem **a seguir**. Num tempo livre, aparece
+  algo de **Livre** que cabe nele.
+- **Marcar como feito** é tocar no ícone ao lado do momento. Ninguém cobra o que ficou para trás: às 4h da manhã
+  começa um dia novo.
+- **Tipo do dia**: normal, corrido, descanso ou viagem. Cada momento sabe em quais deles aparece. Corrido e descanso
+  valem só para hoje; viagem fica até você mudar.
+- **Dia leve**: mostra só o essencial, até três coisas.
 
-- **Toque num momento** para mudar a hora, o que fazer, a observação e o ícone, ou para excluir.
-- **Adicionar momento**, no fim da manhã e da noite, cria um novo. Ele entra na tabela e no mostrador.
-- **Avisar nesse horário**, dentro de cada momento com hora certa, faz a notificação tocar. Para um lembrete que
-  não é um momento do dia, use **Adicionar aviso**. A chave **Avisos** precisa estar ligada.
+## Criar e mudar
 
-O letreiro e as situações diversas ficam em [`minha-rotina.js`](minha-rotina.js): edite aqui no GitHub e depois
-abra o app, feche e abra de novo. A manhã e a noite também estão nesse arquivo, mas ele só vale para elas até a
-primeira mudança feita pelo app.
+O **+** faz uma pergunta só: **quando?**
+
+| Resposta | Onde fica |
+|---|---|
+| **Tem hora** | No dia: todo dia, só hoje ou só amanhã |
+| **Depende de algo** | No dia, antes ou depois de outro momento. "Depois da janta" chega quando a janta é marcada como feita |
+| **Quando der** | Em **Livre** |
+| **Um dia** | Em **Ideias** |
+
+É sempre o mesmo item, que muda de lugar: uma ideia pode virar algo livre, ganhar um horário e ir para os feitos.
+Para mudar ou excluir, toque nele e em **Mudar**. Em **Mais opções** ficam o que ele abre (as newsletters, uma lista
+ou um cronômetro), em que dias aparece, se fica no dia leve e o ícone.
+
+**Avisar nesse horário**, dentro de cada momento, faz a notificação tocar. A chave **Avisos**, no fim da aba
+**Hoje**, precisa estar ligada.
+
+A frase do letreiro fica em [`minha-rotina.js`](minha-rotina.js): edite aqui no GitHub e depois abra o app, feche e
+abra de novo. Os momentos e o que vem em Livre também estão nesse arquivo, mas ele só vale para eles até a primeira
+mudança feita pelo app.
 
 ## Ideias
 
-Toque em **Curto prazo** ou **Longo prazo** e depois no **+**. A primeira linha vira o título, e tudo é salvo
-enquanto você escreve. Com a ideia aberta, o seletor do topo muda ela de prazo e a lixeira exclui (são dois toques).
+Toque no **+** para anotar. A primeira linha vira o título, e tudo é salvo enquanto você escreve. Com a ideia aberta,
+o seletor do topo muda ela de prazo, a lixeira exclui (são dois toques) e **Colocar em prática** leva ela para Livre
+ou para o dia.
+
+Quando uma ideia fica uma semana parada, aparece a **Revisão da semana**: para cada uma, agendar, adiar ou apagar.
 
 > As ideias e as mudanças na rotina ficam **só neste celular**. Se você remover o app, elas somem.
 
@@ -57,7 +81,7 @@ tem um botão para isso):
 
 ## Como usar
 
-Toque em **Newsletters**, depois numa delas, e a edição mais recente abre na hora. Tudo se atualiza
+Na aba **Leitura**, toque numa delas e a edição mais recente abre na hora. Tudo se atualiza
 sozinho: cada vez que você abre o app (ou volta para ele), ele busca as edições novas no seu Gmail.
 
 - **Luz laranja acesa** = edição nova que você ainda não leu.
@@ -65,6 +89,7 @@ sozinho: cada vez que você abre o app (ou volta para ele), ele busca as ediçõ
 - As cores de cada e-mail são adaptadas ao fundo preto do app. Fotos e textos continuam os mesmos.
 - No **Futebol Interativo**, os posts vêm ao vivo do Instagram e a luz acende uma vez por dia. Com os
   [destaques](#destaques-do-futebol-interativo-opcional) ligados, acende só quando há post importante.
+- O botão no canto de cima escolhe quais newsletters aparecem.
 - Para voltar: seta no topo ou arraste da borda esquerda para a direita.
 - O texto pequeno no rodapé ("Atualizado às…") mostra o status. Toque nele para ver detalhes ou "Atualizar agora".
 
@@ -114,8 +139,8 @@ A instalação é feita **uma vez só** e leva uns 10 minutos.
 
 1. No **Safari**, abra **https://enzoprogette-lang.github.io/newsletter/**
 2. Toque em **Compartilhar** (quadrado com seta) → **Adicionar à Tela de Início** → **Adicionar**.
-3. Abra o app pelo ícone novo, toque em **Newsletters**, cole o endereço `/exec` e toque em **Conectar**.
-4. Volte para a rotina, ligue a chave **Avisos** e toque em **Permitir**. Um aviso de teste chega na hora.
+3. Abra o app pelo ícone novo, toque na aba **Leitura**, cole o endereço `/exec` e toque em **Conectar**.
+4. Na aba **Hoje**, ligue a chave **Avisos** (no fim) e toque em **Permitir**. Um aviso de teste chega na hora.
 
 > Para levar o endereço do computador para o celular: mande para você mesmo (WhatsApp, e-mail, Notas)
 > ou, com Mac e iPhone, copie num e cole no outro.
@@ -222,12 +247,15 @@ O endereço `/exec` continua o mesmo.
 | Arquivo | Para quê |
 |---|---|
 | `minha-rotina.js` | Os textos e horários com que a rotina começa |
-| `rotina.js`, `rotina.css` | A tela da rotina: letreiro e aparelhos |
-| `momentos.js`, `mostrador.js`, `editor.js` | Os momentos do dia: o que está guardado, o ponteiro com a tabela e a folha de mudar |
-| `avisos.js` | A chave que liga as notificações e a lista de avisos |
-| `ideias.js` | As ideias de curto e longo prazo |
-| `desenhos.js` | Os ícones e números de LED |
-| `index.html`, `app.css`, `app.js` | A página e o app de newsletters: grade, animação e leitor |
+| `momentos.js` | O que está guardado: os itens, o dia de hoje, o que é agora e o que vem a seguir |
+| `abas.js` | As quatro abas, o "+" e os recados em cima da barra |
+| `rotina.js`, `mostrador.js` | A aba Hoje: letreiro, ponteiro e a lista do dia |
+| `livre.js` | A aba Livre |
+| `ideias.js` | A aba Ideias e a revisão da semana |
+| `editor.js`, `ficha.js` | A folha do "+" e de mudar, e a folha que abre ao tocar num item |
+| `avisos.js` | A chave que liga as notificações |
+| `desenhos.js`, `rotina.css` | Os ícones e números de LED, e o visual das telas |
+| `index.html`, `app.css`, `app.js` | A página e a aba Leitura: grade, animação e leitor |
 | `escurecer.js` | Adapta as cores dos e-mails ao fundo preto |
 | `sw.js`, `manifest.webmanifest` | Instalação na tela inicial, uso offline e o texto das notificações |
 | `fonts/` | As letras Departure Mono e Geist, com as licenças (SIL Open Font License) |

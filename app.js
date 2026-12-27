@@ -26,6 +26,7 @@
   const KEY_SEEN = 'nl.seen';
   const KEY_DATA = 'nl.data';
   const KEY_INTRO = 'nl.intro';
+  const KEY_OFF = 'nl.fora';           // canais que a pessoa desligou
   const DATA_CACHE = 'nl-data';
   const DATA_URL = new URL('__dados__.json', location.href).href;
   const STALE_AFTER = 5 * 60 * 1000;   // ao voltar para o app depois de 5 min, busca de novo
@@ -35,8 +36,7 @@
   const CLOSE_MS = 420;
   const EMBED_ORIGIN = 'https://www.instagram.com';
   const EMBED_WAIT = 12 * 1000;        // sem resposta do Instagram nesse tempo: mostra o aviso
-  const DEVICE_RADIUS = '32px';        // cantos dos aparelhos e do leitor, iguais aos do CSS
-  const TILE_RADIUS = '25px';
+  const TILE_RADIUS = '25px';          // cantos dos aparelhos e do leitor, iguais aos do CSS
   const SHEET_RADIUS = '29px 29px 0px 0px';
   const EASE_OPEN = 'cubic-bezier(0.2, 0, 0, 1)';
   const EASE_CLOSE = 'cubic-bezier(0.3, 0, 0.1, 1)';
@@ -54,9 +54,8 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ms = (n) => (reduceMotion.matches ? 1 : n);
 
-  const rotina = $('#rotina');
-  const letreiro = $('.letreiro');
-  const news = $('#news');
+  const { Abas } = self;
+  const abas = $('#abas');
   const home = $('#home');
   const tiles = [...document.querySelectorAll('.tile')];
   const statusEl = $('#status');
@@ -94,7 +93,9 @@
     outdated: false,   // o servidor ainda não conhece todas as newsletters do app
     notes: {},         // avisos do servidor sobre uma fonte específica
     push: undefined,   // notificações: undefined = ainda não sei, null = servidor antigo, objeto = pronto
-    layers: [],        // camadas abertas por cima da rotina, da de trás para a da frente
+    off: lsJSON(KEY_OFF) || [],
+    layers: [],        // camadas abertas por cima de uma aba, da de trás para a da frente
+    sheets: [],        // folhas que subiram de baixo
     open: null,
     busy: false,
     pendingClose: false,
@@ -239,7 +240,7 @@
       renderTiles();
       renderStatus();
       syncPages();
-      if (setup.classList.contains('open')) renderSetup();
+      if (setupSheet.isOpen()) renderSetup();
     });
     renderStatus();
     return state.refreshing;
@@ -268,15 +269,22 @@
     lsSet(KEY_SEEN, JSON.stringify(state.seen));
   }
 
+  // Os canais que a pessoa escolheu ver.
+  const chosen = () => ORDER.filter((id) => !state.off.includes(id));
+
   function renderTiles() {
+    const total = chosen().length;
+    home.style.setProperty('--linhas', Math.ceil(total / 2));
+    home.style.setProperty('--linhas-largas', Math.ceil(total / 4));
     for (const t of tiles) {
       const id = t.dataset.id;
+      t.hidden = state.off.includes(id);
       if (id === state.open) continue; // a luz apaga só quando você volta
       const fresh = !state.api || isUnread(id);
       t.classList.toggle('read', !fresh);
       t.setAttribute('aria-label', NEWSLETTERS[id].name + (state.api && isUnread(id) ? ' — edição nova' : ''));
     }
-    document.dispatchEvent(new Event('newsletters')); // atualiza os LEDs do aparelho na rotina
+    document.dispatchEvent(new Event('newsletters')); // atualiza os LEDs do momento de leitura
   }
 
   function clock(d) {
@@ -589,7 +597,7 @@
   let syncTimer = 0;
   function syncPages() {
     clearTimeout(syncTimer);
-    const todo = ORDER.filter((id) => state.data.items[id] &&
+    const todo = chosen().filter((id) => state.data.items[id] &&
       (!pages[id] || pages[id].msgId !== state.data.items[id].id));
     if (state.open && todo.includes(state.open)) {
       ensurePage(state.open);
@@ -899,15 +907,18 @@
   backBtn.addEventListener('click', () => closeReader('button'));
 
   // ---------------------------------------------------------------------------
-  // Camadas: as newsletters e as ideias abrem por cima da rotina, e cada ideia por cima
-  // da lista. A camada cresce do que foi tocado e volta para ele ao fechar.
+  // Camadas: cada ideia abre por cima da lista. A camada cresce do que foi tocado e volta para
+  // ele ao fechar; enquanto isso, a barra das abas sai do caminho.
   // ---------------------------------------------------------------------------
   // behind: o que fica atrás dela; o primeiro também para de responder.
   // onClose: roda antes de fechar e pode devolver outro lugar para onde ela volta.
   function layer({ node, body = node, behind, from, to = '0px', grip, focus, onClose }) {
     let origin = null;
     const isOpen = () => state.layers.includes(me);
-    const cover = (on) => { for (const n of behind) n.classList.toggle('behind', on); };
+    const cover = (on) => {
+      for (const n of behind) n.classList.toggle('behind', on);
+      abas.classList.toggle('coberta', on);
+    };
     const atOrigin = () => insetFor(layoutRect(origin), body.getBoundingClientRect(), from);
 
     // Responde true quando ela ficou aberta.
@@ -989,26 +1000,71 @@
     if (state.pendingClose && topLayer()) topLayer().close('pop');
   }
 
-  const overRoutine = { behind: [rotina, letreiro], from: DEVICE_RADIUS };
+  // ---------------------------------------------------------------------------
+  // Folhas que sobem de baixo: o "+", a ficha, a revisão, os canais e a conexão.
+  // ---------------------------------------------------------------------------
+  function bottomSheet({ node, onClose }) {
+    const body = $('.card', node);
+    let asker = null;       // quem abriu: o foco volta para ele
+    const isOpen = () => state.sheets.includes(me);
+
+    function show(on) {
+      state.sheets = on ? [...state.sheets, me] : state.sheets.filter((s) => s !== me);
+      if (!on && node.contains(document.activeElement)) document.activeElement.blur(); // recolhe o teclado
+      node.classList.toggle('open', on);
+      node.setAttribute('aria-hidden', String(!on));
+      abas.inert = reader.inert = state.sheets.length > 0;
+    }
+
+    // from: a folha que dá lugar a esta. As duas usam a mesma entrada do histórico.
+    function open(from) {
+      if (isOpen()) return;
+      asker = from ? from.leave() : document.activeElement;
+      if (!from) pushEntry();
+      show(true);
+      body.scrollTop = 0;
+      body.focus({ preventScroll: true });
+    }
+
+    function leave() {
+      if (isOpen()) { show(false); if (onClose) onClose(); }
+      return asker;
+    }
+
+    // onClose pode devolver a folha que entra no lugar desta.
+    function close(kind = 'button') {
+      if (!isOpen()) return;
+      show(false);
+      const next = onClose && onClose();
+      if (next) { next.open(kind === 'pop' ? null : me); return; }
+      if (kind !== 'pop' && history.state && history.state.nl) {
+        state.ignorePop = true;
+        history.back();
+      }
+      focusIfKeyboard(asker);
+    }
+
+    const me = { open, close, isOpen, leave };
+    $('.scrim', node).addEventListener('click', () => close());
+    dragToClose(body, () => close());
+    return me;
+  }
+
+  const topSheet = () => state.sheets[state.sheets.length - 1];
 
   addEventListener('popstate', () => {
     if (state.ignorePop) {
       state.ignorePop = false;
       return;
     }
-    if (state.open) {
-      closeReader('pop');
-    } else if (setup.classList.contains('open')) {
-      closeSetup();
-      if (topLayer()) pushEntry(); // só o cartão fechou: a camada continua aberta
-    } else if (topLayer()) {
-      topLayer().close('pop');
-    }
+    if (topSheet()) topSheet().close('pop');
+    else if (state.open) closeReader('pop');
+    else if (topLayer()) topLayer().close('pop');
   });
 
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (setup.classList.contains('open')) closeSetup();
+    if (topSheet()) topSheet().close();
     else if (state.open) closeReader('button');
     else if (topLayer()) topLayer().close('button');
   });
@@ -1077,12 +1133,43 @@
     close: closeReader,
   });
 
-  const newsLayer = layer({ ...overRoutine, node: news, grip: $('.news-borda', news), focus: $('.news-voltar', news) });
-  $('.news-voltar', news).addEventListener('click', () => newsLayer.close('button'));
+  // Na primeira vez em Leitura, sem nada conectado, a folha da conexão já sobe.
+  document.addEventListener('aba', (e) => {
+    if (e.detail === 'leitura' && !state.api && !lsGet(KEY_INTRO)) openSetup();
+  });
 
-  async function openNews(origin) {
-    if (await newsLayer.open(origin) && !state.api && !lsGet(KEY_INTRO)) openSetup();
+  // ---------------------------------------------------------------------------
+  // Quais canais aparecem
+  // ---------------------------------------------------------------------------
+  const channels = $('#canais');
+  const channelsSheet = bottomSheet({ node: channels });
+  const channelList = $('ul', channels);
+
+  function renderChannels() {
+    const last = chosen().length === 1;
+    channelList.replaceChildren(...ORDER.map((id) => {
+      const on = !state.off.includes(id);
+      const key = el('button', { type: 'button', className: 'chave', disabled: on && last }, [
+        el('span', { className: 'tela' }, el('img', { src: NEWSLETTERS[id].icon, alt: '' })),
+        el('b', { textContent: NEWSLETTERS[id].name }),
+        el('span', { className: 'cursor' }, el('i')),
+      ]);
+      key.setAttribute('role', 'switch');
+      key.setAttribute('aria-checked', String(on));
+      key.addEventListener('click', () => {
+        state.off = on ? [...state.off, id] : state.off.filter((o) => o !== id);
+        lsSet(KEY_OFF, JSON.stringify(state.off));
+        renderTiles();
+        syncPages();
+        renderChannels();
+        focusIfKeyboard(channelList.children[ORDER.indexOf(id)].firstChild);
+      });
+      return el('li', {}, key);
+    }));
   }
+
+  $('.escolher').addEventListener('click', () => { renderChannels(); channelsSheet.open(); });
+  $('.conexao', channels).addEventListener('click', () => openSetup(channelsSheet));
 
   // ---------------------------------------------------------------------------
   // Configuração (colar o endereço do Apps Script)
@@ -1193,21 +1280,15 @@
     }
   }
 
-  function openSetup() {
+  const setupSheet = bottomSheet({ node: setup });
+
+  // from: a folha que dá lugar a esta.
+  function openSetup(from) {
     state.editing = false;
     renderSetup();
-    setup.classList.add('open');
-    setup.setAttribute('aria-hidden', 'false');
+    setupSheet.open(from);
     lsSet(KEY_INTRO, '1');
   }
-
-  function closeSetup() {
-    setup.classList.remove('open');
-    setup.setAttribute('aria-hidden', 'true');
-    input.blur();
-  }
-
-  $('.scrim', setup).addEventListener('click', closeSetup);
 
   pasteBtn.addEventListener('click', async () => {
     try {
@@ -1267,13 +1348,13 @@
     input.focus();
   });
 
-  $('.done', setup).addEventListener('click', closeSetup);
+  $('.done', setup).addEventListener('click', () => setupSheet.close());
 
   // Arrastar a folha para baixo fecha.
   function dragToClose(sheetCard, close) {
     let drag = null;
     sheetCard.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('input, select, label, button, a') || sheetCard.scrollTop > 0) return;
+      if (e.target.closest('input, select, textarea, label, button, a') || sheetCard.scrollTop > 0) return;
       drag = { y0: e.clientY, dy: 0 };
     });
     sheetCard.addEventListener('pointermove', (e) => {
@@ -1295,8 +1376,6 @@
     sheetCard.addEventListener('pointerup', end);
     sheetCard.addEventListener('pointercancel', end);
   }
-
-  dragToClose(card, closeSetup);
 
   // ---------------------------------------------------------------------------
   // Início
@@ -1324,33 +1403,31 @@
     renderTiles();
     if (state.api) refresh(true);
     renderStatus();
-    setTimeout(syncPages, 1200); // depois da entrada da rotina, para não disputar com a animação
+    setTimeout(syncPages, 1200); // depois da entrada da tela, para não disputar com a animação
   }
 
-  // O que a tela da rotina, o editor, os avisos e as ideias usam daqui.
+  // O que as outras telas usam daqui.
   self.APP = {
-    afundar: sink,
-    arrastarParaFechar: dragToClose,
-    focar: focusIfKeyboard,
     quando: whenSent,
     camada: layer,
-    sobreARotina: { ...overRoutine, to: SHEET_RADIUS },
-    coberta: () => state.layers.length > 0,
+    folha: bottomSheet,
+    // Tem algo por cima da aba Hoje? As animações dela param.
+    coberta: () => Abas.atual() !== 'hoje' || state.sheets.length > 0,
     async fecharTudo() {
-      closeSetup();
+      while (topSheet()) topSheet().close(); // uma pode dar lugar a outra
+      if (state.ignorePop) await new Promise((r) => addEventListener('popstate', r, { once: true }));
       await closeReader('button');
       for (const l of [...state.layers].reverse()) await l.close('button');
     },
     newsletters: {
-      lista: () => ORDER.map((id) => ({ nome: NEWSLETTERS[id].name, icone: NEWSLETTERS[id].icon, nova: isUnread(id) })),
-      abrir: openNews,
+      lista: () => chosen().map((id) => ({ nome: NEWSLETTERS[id].name, icone: NEWSLETTERS[id].icon, nova: isUnread(id) })),
     },
     servidor: {
       conectado: () => !!state.api,
       avisos: () => state.push,
       chamar: (params) => callApi(state.api, params),
       sincronizar: () => refresh(true),
-      conectar: openSetup,
+      conectar: () => openSetup(),
       guia: GUIDE_UPDATE,
     },
   };

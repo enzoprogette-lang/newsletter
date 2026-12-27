@@ -2,7 +2,7 @@
 // da rotina. As newsletters em si são salvas pelo app (Cache "nl-data"), não aqui.
 importScripts('minha-rotina.js', 'momentos.js'); // textos e horários dos avisos
 
-const VERSION = 'v4';
+const VERSION = 'v5';
 const SHELL = `nl-shell-${VERSION}`;
 const FILES = [
   './',
@@ -15,10 +15,13 @@ const FILES = [
   'minha-rotina.js',
   'momentos.js',
   'desenhos.js',
+  'abas.js',
   'mostrador.js',
   'editor.js',
   'avisos.js',
+  'ficha.js',
   'ideias.js',
+  'livre.js',
   'fonts/departure-mono.woff2',
   'fonts/geist.woff2',
   'manifest.webmanifest',
@@ -85,6 +88,18 @@ self.addEventListener('fetch', (event) => {
 // ---------------------------------------------------------------------------
 const FUSO = 'America/Sao_Paulo';
 
+// O servidor toca todo dia nos mesmos horários, e o iPhone corta quem recebe um aviso e não mostra
+// nada. Quando o dia não pede aquele momento, vai um recado calmo no lugar.
+const CALMO = {
+  feito: 'Já está feito.',
+  antes: 'É amanhã, neste horário.',
+  passou: 'Ficou em Livre, para quando der.',
+  leve: 'Opcional: hoje é um dia leve.',
+  corrido: 'Opcional: hoje é um dia corrido.',
+  descanso: 'Opcional: hoje é dia de descanso.',
+  viagem: 'Opcional: é dia de viagem.',
+};
+
 self.addEventListener('push', (event) => {
   let dados = {};
   try { dados = (event.data && event.data.json()) || {}; } catch { /* veio sem conteúdo */ }
@@ -92,7 +107,7 @@ self.addEventListener('push', (event) => {
 });
 
 async function avisar({ hora, teste }) {
-  const avisos = await self.Momentos.avisosCopiados();
+  const { avisos, dia } = await self.Momentos.avisosCopiados();
   const mostrar = (titulo, corpo, tag) => self.registration.showNotification(titulo, {
     body: corpo,
     icon: 'icons/icon-192.png',
@@ -103,12 +118,15 @@ async function avisar({ hora, teste }) {
 
   const agora = new Date();
   const quando = hora || maisRecente(avisos, agora);
-  const tocam = avisos.filter((a) => a.hora === quando);
-  // A lista mudou e o servidor ainda não sabe. O iPhone corta quem recebe um aviso e não mostra nada.
-  if (!tocam.length) return mostrar('Rotina', 'Este horário mudou. Abra o app para reprogramar os avisos.');
+  const data = self.Momentos.dataDe(agora);
+  const desta = avisos.filter((a) => a.hora === quando).map((a) => ({ ...a, como: self.Momentos.noAviso(a, dia, data) }));
+  // A lista mudou e o servidor ainda não sabe.
+  if (!desta.length) return mostrar('Rotina', 'Este horário mudou. Abra o app para reprogramar os avisos.');
+  const tocam = desta.filter((a) => a.como === 'toca');
   // Se o mesmo aviso chegar duas vezes no dia, o segundo só substitui o primeiro.
-  const dia = agora.toLocaleDateString('sv-SE', { timeZone: FUSO });
-  return Promise.all(tocam.map((a) => mostrar(a.titulo, a.corpo, `${a.hora} ${a.titulo} ${dia}`)));
+  const tag = (a) => `${a.hora} ${a.titulo} ${data}`;
+  if (!tocam.length) return mostrar(desta[0].texto, CALMO[desta[0].como], tag(desta[0]));
+  return Promise.all(tocam.map((a) => mostrar(a.titulo, a.corpo, tag(a))));
 }
 
 // Sem o horário no aviso, vale o último que passou há menos de uma hora.

@@ -1,6 +1,6 @@
 'use strict';
 
-// Desenhos em pontos de LED (X = ponto aceso), usados pela tela da rotina, pelo editor e pelos avisos.
+// Desenhos em pontos de LED (X = ponto aceso), usados por todas as telas da rotina.
 self.Desenhos = (() => {
   const SVG = 'http://www.w3.org/2000/svg';
 
@@ -30,8 +30,15 @@ self.Desenhos = (() => {
 
   // Fora da lista de escolha: só para os botões.
   const SINAIS = {
-    mais: ['...........', '...........', '.....X.....', '.....X.....', '.....X.....', '..XXXXXXX..', '.....X.....', '.....X.....', '.....X.....', '...........', '...........'],
-    lapis: ['........X..', '.......XXX.', '......X.XXX', '.....X...X.', '....X...X..', '...X...X...', '..X...X....', '.X...X.....', '.XX.X......', '.XXX.......', '.X.........'],
+    hoje: ['...........', '...XXXXX...', '.XX.....XX.', '.X.......X.', 'X......X..X', 'X.....X...X', 'X....X....X', 'X...XXX...X', '....XXX....', '...........', '...........'],
+    lampada: ['...XXXXX...', '..X.....X..', '.X.......X.', '.X.......X.', '.X..X.X..X.', '.X...X...X.', '..X..X..X..', '...X.X.X...', '...XXXXX...', '...XXXXX...', '....XXX....'],
+    visto: ['...........', '...........', '.........XX', '........XXX', '.......XXX.', 'XX....XXX..', 'XXX..XXX...', '.XXXXXX....', '..XXXX.....', '...XX......', '...........'],
+    sino: ['.....X.....', '....XXX....', '...XXXXX...', '..XXXXXXX..', '..XXXXXXX..', '..XXXXXXX..', '..XXXXXXX..', '.XXXXXXXXX.', 'XXXXXXXXXXX', '...........', '....XXX....'],
+    ligar: ['...........', '..XX.......', '..XXXX.....', '..XXXXXX...', '..XXXXXXXX.', '..XXXXXXXXX', '..XXXXXXXX.', '..XXXXXX...', '..XXXX.....', '..XX.......', '...........'],
+    pausar: ['...........', '...........', '..XXX.XXX..', '..XXX.XXX..', '..XXX.XXX..', '..XXX.XXX..', '..XXX.XXX..', '..XXX.XXX..', '..XXX.XXX..', '...........', '...........'],
+    outra: ['...........', '...XXXX..X.', '..X....XXX.', '.X......XX.', '.X.....XXX.', '...........', '.XXX.....X.', '.XX......X.', '.XXX....X..', '.X..XXXX...', '...........'],
+    lixo: ['...........', '....XXX....', '.XXXXXXXXX.', '...........', '..XXXXXXX..', '..X.X.X.X..', '..X.X.X.X..', '..X.X.X.X..', '..X.X.X.X..', '..XXXXXXX..', '...........'],
+    lista: ['...........', 'XX.XXXXXXXX', 'XX.XXXXXXXX', '...........', '...........', 'XX.XXXXXXXX', 'XX.XXXXXXXX', '...........', '...........', 'XX.XXXXXX..', 'XX.XXXXXX..'],
   };
 
   const DIGITOS = {
@@ -53,6 +60,14 @@ self.Desenhos = (() => {
     for (const [k, v] of Object.entries(props || {})) if (v != null && v !== false) n.setAttribute(k, v);
     n.append(...filhos.filter((f) => f != null && f !== false));
     return n;
+  }
+
+  // Refaz o conteúdo sem tirar o foco de quem usa teclado: ele volta para o botão da mesma posição.
+  function trocar(no, ...filhos) {
+    const foco = [...no.querySelectorAll('button')].indexOf(document.activeElement);
+    no.replaceChildren(...filhos.filter(Boolean));
+    const botao = foco >= 0 && no.querySelectorAll('button')[foco];
+    if (botao) botao.focus({ preventScroll: true });
   }
 
   function svg(tag, props, ...filhos) {
@@ -84,6 +99,29 @@ self.Desenhos = (() => {
     return matriz(linhas, opcoes);
   }
 
+  // Relógio de LED, com dois números de cada lado: todos já estão desenhados, só muda qual está aceso.
+  function relogio() {
+    const PASSO = 5;
+    const pontos = (linhas, x0) => linhas.map((linha, y) => [...linha].map((c, x) =>
+      (c === 'X' ? `M${(x0 + x + 0.5) * PASSO} ${(y + 0.5) * PASSO}h.01` : '')).join('')).join('');
+    const traco = (d, classe) => svg('path', { d, class: classe, 'stroke-width': 3.8 });
+    const casas = [0, 8, 19, 27].map((x0) => svg('g', { class: 'casa' },
+      ...Array.from({ length: 10 }, (_, n) => traco(pontos(DIGITOS[n], x0), 'on'))));
+    const atual = [];
+    return {
+      no: svg('svg', { class: 'matriz quente', width: 33 * PASSO, height: 9 * PASSO, viewBox: `0 0 ${33 * PASSO} ${9 * PASSO}`, 'aria-hidden': 'true' },
+        traco(pontos(Array(9).fill('X'.repeat(33)), 0), 'off'), ...casas, traco(pontos(DIGITOS[':'], 16), 'on doispontos')),
+      mostrar(antes, depois) {
+        [Math.floor(antes / 10), antes % 10, Math.floor(depois / 10), depois % 10].forEach((n, i) => {
+          if (atual[i] === n) return;
+          if (atual[i] !== undefined) casas[i].children[atual[i]].classList.remove('aceso');
+          casas[i].children[n].classList.add('aceso');
+          atual[i] = n;
+        });
+      },
+    };
+  }
+
   // Cor dos LEDs laranja, usada por todos os desenhos.
   document.body.append(svg('svg', { width: 0, height: 0, 'aria-hidden': 'true', style: 'position:absolute' },
     svg('defs', {},
@@ -92,5 +130,17 @@ self.Desenhos = (() => {
         svg('stop', { offset: 0.45, 'stop-color': '#ff7a2c' }),
         svg('stop', { offset: 1, 'stop-color': '#d9520a' })))));
 
-  return { ICONES, SINAIS, DIGITOS, el, svg, matriz, numero };
+  // Seletor de uma peça só, que corre entre as opções: [{ id, nome }].
+  let quantos = 0;
+  function seletor(rotulo, opcoes, escolhida, aoMudar) {
+    const nome = `seletor-${++quantos}`;
+    const no = el('div', { class: 'seletor', role: 'radiogroup', 'aria-label': rotulo, style: `--n: ${opcoes.length}` },
+      ...opcoes.map((o) => el('label', {}, el('input', { type: 'radio', name: nome, value: o.id }), el('span', {}, o.nome))));
+    const escolher = (id) => { no.querySelector(`[value="${id}"]`).checked = true; };
+    escolher(escolhida);
+    no.addEventListener('change', (e) => aoMudar(e.target.value));
+    return { no, escolher };
+  }
+
+  return { ICONES, SINAIS, el, trocar, svg, matriz, numero, relogio, seletor };
 })();
